@@ -119,19 +119,40 @@ body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 .card-title{font-size:16px;font-weight:700;color:var(--ink)}
 .card-sub{font-size:13px;color:var(--ink-muted);margin-top:2px}
 
-/* Rules Strip */
+/* Rules Banner (High-visibility top callout) */
+.notice-card{
+  background:linear-gradient(135deg,#ECFDF5 0%,#F0FDFA 100%);
+  border:1.5px solid #6EE7B7;
+  border-left:4px solid var(--primary);
+  border-radius:var(--radius-lg);
+  padding:14px 15px;
+  margin-bottom:12px;
+  box-shadow:0 2px 10px rgba(5,150,105,.08);
+}
+.notice-head{
+  display:flex;align-items:center;gap:7px;
+  font-size:15px;font-weight:700;color:#065F46;
+  margin-bottom:10px;
+}
+.notice-head svg{width:17px;height:17px;color:var(--primary);flex:none}
 .rules-grid{
   display:grid;grid-template-columns:repeat(2,1fr);gap:8px;
 }
 .rule-item{
-  background:var(--surface-subtle);
-  border:1px solid var(--border);
+  background:rgba(255,255,255,.86);
+  border:1px solid rgba(5,150,105,.18);
   border-radius:var(--radius-sm);
-  padding:10px 12px;
+  padding:9px 11px;
 }
-.rule-item.full-span{grid-column:1/-1}
-.rule-label{font-size:13px;color:var(--ink-muted)}
-.rule-val{font-size:15px;font-weight:700;color:var(--ink);margin-top:2px}
+.rule-item.full-span{
+  grid-column:1/-1;
+  background:#fff;
+  border-color:#A7F3D0;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.rule-label{font-size:12px;color:#047857;font-weight:600}
+.rule-val{font-size:14px;font-weight:700;color:var(--ink);margin-top:2px}
+.rule-item.full-span .rule-val{margin-top:0;color:#065F46;font-size:15px}
 
 /* Staff Picker Grid */
 .group-block{margin-bottom:14px}
@@ -704,7 +725,14 @@ function renderNames(v){
     '後場':{label:'後場',dot:'back',rule:'獨立排假 · 無上限限制'},
     '管理':{label:'管理',dot:'mgmt',rule:'獨立排假 · 無上限限制'}
   };
-  var h='<section class="card">'
+  var h='<section class="notice-card">'
+    +'<div class="notice-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>本月排假說明</span></div>'
+    +'<div class="rules-grid">'
+    +'<div class="rule-item full-span"><span class="rule-label">開放填寫區間</span><span class="rule-val">'+rangeTxt+'</span></div>'
+    +'<div class="rule-item"><div class="rule-label">銷售人員上限</div><div class="rule-val">每日 '+stats.maxLeave+' 人 · 每週 '+WEEKLY+' 天</div></div>'
+    +'<div class="rule-item"><div class="rule-label">外送／後場</div><div class="rule-val">獨立排假 · 無上限</div></div>'
+    +'</div></section>';
+  h+='<section class="card">'
     +'<div class="card-head"><div><div class="card-title">選擇你的姓名</div><div class="card-sub">各組別分開排假，點姓名並輸入 4 位數密碼即可開始</div></div></div>';
   GROUP_ORDER.forEach(function(g){
     var list=gs[g]||[];
@@ -725,13 +753,6 @@ function renderNames(v){
     h+='</div></div>';
   });
   h+='</section>';
-  h+='<section class="card">'
-    +'<div class="card-head"><div class="card-title">本月排假說明</div></div>'
-    +'<div class="rules-grid">'
-    +'<div class="rule-item"><div class="rule-label">銷售人員上限</div><div class="rule-val">每日 '+stats.maxLeave+' 人 · 每週 '+WEEKLY+' 天</div></div>'
-    +'<div class="rule-item"><div class="rule-label">外送／後場</div><div class="rule-val">獨立排假 · 無上限</div></div>'
-    +'<div class="rule-item full-span"><div class="rule-label">開放填寫區間</div><div class="rule-val">'+rangeTxt+'</div></div>'
-    +'</div></section>';
   v.innerHTML=h;
   v.querySelectorAll('.staff-btn').forEach(function(b){
     b.onclick=function(){pickName(b.getAttribute('data-n'));};
