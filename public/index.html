@@ -37,7 +37,7 @@
   --ease:cubic-bezier(.22,1,.36,1);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html{min-height:100%}
 body{
   font-family:"Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   background:var(--bg);
@@ -45,7 +45,7 @@ body{
   font-size:15px;
   line-height:1.5;
   font-variant-numeric:tabular-nums;
-  padding-bottom:calc(104px + env(safe-area-inset-bottom));
+  min-height:100dvh;
 }
 button,input{font-family:inherit;color:inherit}
 
@@ -81,7 +81,9 @@ button,input{font-family:inherit;color:inherit}
 .admin-link svg{width:15px;height:15px;flex:none}
 
 /* Main container */
-.container{max-width:560px;margin:0 auto;padding:12px 14px 20px}
+.container{max-width:560px;margin:0 auto;padding:12px 14px calc(136px + env(safe-area-inset-bottom))}
+body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+.sticky-bar.hidden{display:none}
 
 /* Month Switcher */
 .month-bar{
@@ -430,7 +432,8 @@ button,input{font-family:inherit;color:inherit}
 .toast.ok{background:var(--primary)}
 
 @media (max-width:480px){
-  .container{padding:10px 10px 24px}
+  .container{padding:10px 10px calc(140px + env(safe-area-inset-bottom))}
+  body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
   .card{padding:14px 12px;border-radius:14px}
   .staff-grid{grid-template-columns:repeat(3,1fr);gap:8px}
   .staff-btn{min-height:60px;padding:10px 4px}
@@ -643,9 +646,13 @@ function countByStaff(){
 function updateStickyBar(){
   var bar=document.getElementById('bar');
   if(!me){
-    bar.innerHTML='<div class="sticky-inner"><button class="btn-primary" disabled>請先點選你的姓名</button></div>';
+    bar.innerHTML='';
+    bar.classList.add('hidden');
+    document.body.classList.add('no-bar');
     return;
   }
+  bar.classList.remove('hidden');
+  document.body.classList.remove('no-bar');
   if(done){
     bar.innerHTML='<div class="sticky-inner"><div class="bar-row">'
       +'<button class="btn-primary" id="go-edit">修改我的休假</button>'
@@ -756,6 +763,8 @@ function renderPin(n,hasPin,msg){
   stopPoll();
   var v=document.getElementById('view');
   var bar=document.getElementById('bar');
+  bar.classList.remove('hidden');
+  document.body.classList.remove('no-bar');
   bar.innerHTML='<div class="sticky-inner"><button class="btn-ghost" id="pinback-bar">← 返回姓名列表</button></div>';
   document.getElementById('pinback-bar').onclick=function(){me=null;render();};
 

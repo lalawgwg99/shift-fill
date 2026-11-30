@@ -384,8 +384,8 @@ textarea{min-height:176px;line-height:1.7;resize:vertical}
 .center-msg{text-align:center;padding:48px 16px;color:var(--ink-muted);font-size:15px}
 
 @media (max-width:760px){
-  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
-  .container{padding:12px 10px 20px}
+  body{padding-bottom:0}
+  .container{padding:12px 10px calc(120px + env(safe-area-inset-bottom))}
   .topbar-inner{padding:9px 12px}
   .card{padding:14px 12px;border-radius:14px}
   .kpi-grid{grid-template-columns:repeat(2,1fr);gap:8px}
