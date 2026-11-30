@@ -9,8 +9,15 @@
 //   exempt    不佔每日名額的人員（陣列，須為 staff 子集）
 //   adminToken 管理密碼（永不經由 GET 回傳）
 
-const DEFAULT_STAFF = ['榮德','耀南','淑玲','泰霖','蓬逸','建發','敏誠','瑜芳','宜萱','俊霖'];
-const DEFAULT_EXEMPT = ['榮德','俊霖'];
+const DEFAULT_STAFF = ['榮德','耀南','淑玲','泰霖','蓬逸','建發','敏誠','瑜芳','宜萱','俊霖','英豪','明誼','季澤','柏凱','哲誠'];
+const DEFAULT_EXEMPT = ['榮德','俊霖','英豪','明誼','季澤','柏凱','哲誠'];
+const DEFAULT_GROUPS = {
+  '銷售': ['淑玲','泰霖','蓬逸','建發','敏誠','瑜芳','宜萱','耀南'],
+  '外送': ['英豪','明誼','季澤','柏凱','哲誠'],
+  '後場': ['俊霖'],
+  '管理': ['榮德']
+};
+const GROUP_ORDER = ['銷售','外送','後場','管理'];
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS submissions (
@@ -59,6 +66,52 @@ function parseCap(v, def, min, max) {
   return (n >= min && n <= max) ? n : def;
 }
 
+function normalizeGroups(rawGroups, staff, exempt) {
+  const out = { '銷售': [], '外送': [], '後場': [], '管理': [] };
+  const placed = new Set();
+  if (rawGroups && typeof rawGroups === 'object' && !Array.isArray(rawGroups)) {
+    for (const g of GROUP_ORDER) {
+      const list = parseNameList(rawGroups[g] || []);
+      for (const n of list) {
+        if (staff.includes(n) && !placed.has(n)) {
+          out[g].push(n);
+          placed.add(n);
+        }
+      }
+    }
+  } else {
+    for (const g of GROUP_ORDER) {
+      for (const n of DEFAULT_GROUPS[g]) {
+        if (staff.includes(n) && !placed.has(n)) {
+          out[g].push(n);
+          placed.add(n);
+        }
+      }
+    }
+  }
+  for (const n of staff) {
+    if (!placed.has(n)) {
+      if (exempt && exempt.includes(n)) out['管理'].push(n);
+      else out['銷售'].push(n);
+      placed.add(n);
+    }
+  }
+  return out;
+}
+
+export function groupOf(cfg, name) {
+  const groups = cfg.groups || {};
+  for (const g of GROUP_ORDER) {
+    if ((groups[g] || []).includes(name)) return g;
+  }
+  return (cfg.exempt || []).includes(name) ? '管理' : '銷售';
+}
+
+export function isUnlimited(cfg, name) {
+  const g = groupOf(cfg, name);
+  return g !== '銷售' || (cfg.exempt || []).includes(name);
+}
+
 // 讀取目前設定；config 表沒值就用預設（環境變數可覆寫預設）
 export async function getConfig(env) {
   const cfg = {
@@ -67,8 +120,10 @@ export async function getConfig(env) {
     openFrom: '',
     openTo: '',
     staff: [...DEFAULT_STAFF],
-    exempt: [...DEFAULT_EXEMPT]
+    exempt: [...DEFAULT_EXEMPT],
+    groups: null
   };
+  let storedGroups = null;
   try {
     const rows = await env.DB.prepare('SELECT key, value FROM config').all();
     for (const r of (rows.results || [])) {
@@ -78,8 +133,16 @@ export async function getConfig(env) {
       else if (r.key === 'openTo') cfg.openTo = String(r.value || '');
       else if (r.key === 'staff') { const a = parseStoredNameList(r.value); if (a.length) cfg.staff = a; }
       else if (r.key === 'exempt') cfg.exempt = parseStoredNameList(r.value).filter(n => cfg.staff.includes(n));
+      else if (r.key === 'groups') { try { storedGroups = JSON.parse(r.value); } catch {} }
     }
   } catch {}
+  cfg.groups = normalizeGroups(storedGroups, cfg.staff, cfg.exempt);
+  // 確保外送、後場、管理皆自動列入 exempt（不佔銷售每日名額）
+  const exSet = new Set(cfg.exempt);
+  for (const g of ['外送','後場','管理']) {
+    for (const n of cfg.groups[g]) exSet.add(n);
+  }
+  cfg.exempt = [...exSet].filter(n => cfg.staff.includes(n));
   return cfg;
 }
 
@@ -108,7 +171,7 @@ async function setConfigValue(env, key, value) {
 }
 
 function publicConfig(cfg, hasAdminToken) {
-  return { maxLeave: cfg.maxLeave, weeklyCap: cfg.weeklyCap, openFrom: cfg.openFrom, openTo: cfg.openTo, staff: cfg.staff, exempt: cfg.exempt, hasAdminToken };
+  return { maxLeave: cfg.maxLeave, weeklyCap: cfg.weeklyCap, openFrom: cfg.openFrom, openTo: cfg.openTo, staff: cfg.staff, exempt: cfg.exempt, groups: cfg.groups, hasAdminToken };
 }
 
 // GET /api/config -> { maxLeave, weeklyCap, staff, exempt, hasAdminToken }
@@ -167,15 +230,36 @@ export async function onRequestPost({ request, env }) {
     await setConfigValue(env, 'openTo', v);
   }
   let staff = null;
-  if (body.staff !== undefined) {
-    staff = parseNameList(body.staff);
-    if (!staff.length) return Response.json({ error: 'bad staff' }, { status: 400 });
+  if (body.groups !== undefined && body.groups && typeof body.groups === 'object' && !Array.isArray(body.groups)) {
+    const merged = [];
+    const seen = new Set();
+    const cleanedGroups = { '銷售': [], '外送': [], '後場': [], '管理': [] };
+    for (const g of GROUP_ORDER) {
+      for (const n of parseNameList(body.groups[g] || [])) {
+        if (!seen.has(n)) {
+          seen.add(n);
+          merged.push(n);
+          cleanedGroups[g].push(n);
+        }
+      }
+    }
+    if (!merged.length) return Response.json({ error: 'bad groups' }, { status: 400 });
+    staff = merged;
+    const autoExempt = [...cleanedGroups['外送'], ...cleanedGroups['後場'], ...cleanedGroups['管理']];
     await setConfigValue(env, 'staff', JSON.stringify(staff));
-  }
-  if (body.exempt !== undefined) {
-    const base = staff || (await getConfig(env)).staff;
-    const ex = parseNameList(body.exempt).filter(n => base.includes(n));
-    await setConfigValue(env, 'exempt', JSON.stringify(ex));
+    await setConfigValue(env, 'groups', JSON.stringify(cleanedGroups));
+    await setConfigValue(env, 'exempt', JSON.stringify(autoExempt));
+  } else {
+    if (body.staff !== undefined) {
+      staff = parseNameList(body.staff);
+      if (!staff.length) return Response.json({ error: 'bad staff' }, { status: 400 });
+      await setConfigValue(env, 'staff', JSON.stringify(staff));
+    }
+    if (body.exempt !== undefined) {
+      const base = staff || (await getConfig(env)).staff;
+      const ex = parseNameList(body.exempt).filter(n => base.includes(n));
+      await setConfigValue(env, 'exempt', JSON.stringify(ex));
+    }
   }
   if (body.resetPin !== undefined) {
     const base = staff || (await getConfig(env)).staff;

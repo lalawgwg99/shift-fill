@@ -1,9 +1,8 @@
-import { ensureSchema, getConfig } from './config.js';
+import { ensureSchema, getConfig, groupOf } from './config.js';
 import { readCaps } from './caps.js';
 
-// GET /api/stats?month=YYYY-MM -> { month, maxLeave, caps, days: { "YYYY-MM-DD": { count, names } } }
-// count = 佔限額人數（不含豁免人員）；names = 當天所有休假的人
-// caps = 單日自訂上限 {"YYYY-MM-DD": n}，無設定則用 maxLeave
+// GET /api/stats?month=YYYY-MM -> { month, maxLeave, caps, groups, days: { "YYYY-MM-DD": { count, names, byGroup } } }
+// count = 銷售佔限額人數；names = 當天所有休假的人；byGroup = 依組別分開的休假名單
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const month = url.searchParams.get('month') || '';
@@ -18,11 +17,14 @@ export async function onRequestGet({ request, env }) {
   for (const r of rows.results || []) {
     let dates = [];
     try { dates = JSON.parse(r.leave_dates); } catch {}
+    const g = groupOf(cfg, r.name);
     for (const d of dates) {
-      if (!days[d]) days[d] = { count: 0, names: [] };
+      if (!days[d]) days[d] = { count: 0, names: [], byGroup: { '銷售': [], '外送': [], '後場': [], '管理': [] } };
       if (!cfg.exempt.includes(r.name)) days[d].count++;
       days[d].names.push(r.name);
+      if (!days[d].byGroup[g]) days[d].byGroup[g] = [];
+      days[d].byGroup[g].push(r.name);
     }
   }
-  return Response.json({ month, maxLeave: cfg.maxLeave, caps: await readCaps(env, month), days });
+  return Response.json({ month, maxLeave: cfg.maxLeave, caps: await readCaps(env, month), groups: cfg.groups, days });
 }

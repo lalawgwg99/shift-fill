@@ -3,49 +3,535 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<title>排班設定</title>
+<title>排班管理後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;background:#f4f5f7;color:#222;padding-bottom:60px}
-header{background:#06C755;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center}
-header h1{font-size:18px}
-header a{color:#fff;font-size:14px;text-decoration:none}
-section{background:#fff;margin:10px 12px;border-radius:12px;padding:14px}
-h2{font-size:15px;margin-bottom:10px}
-label{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
-label small{font-weight:400;color:#888}
-input[type=number],input[type=password],input[type=date],textarea{width:100%;border:1.5px solid #ddd;border-radius:10px;padding:12px;font-size:16px;font-family:inherit}
-textarea{min-height:150px;line-height:1.8;resize:vertical}
-.num{max-width:140px}
-.exlist{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.exlist label{margin:0;font-weight:400;font-size:14px;border:1.5px solid #ddd;border-radius:20px;padding:8px 14px;cursor:pointer;display:flex;align-items:center;gap:6px}
-.exlist label.on{background:#e8f9ee;border-color:#06C755;color:#0a7d2c;font-weight:700}
-.exlist input{accent-color:#06C755;width:16px;height:16px}
-.bigbtn{width:100%;padding:14px;border:none;border-radius:12px;background:#06C755;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:16px}
-.bigbtn:disabled{background:#ccc}
-.ghostbtn{width:100%;padding:12px;border-radius:12px;background:#fff;color:#666;border:1.5px solid #ddd;font-size:15px;cursor:pointer;margin-top:10px}
-.hint{font-size:12px;color:#888;margin-top:8px;line-height:1.7}
-.err{color:#e5484d;font-size:14px;margin-top:10px;font-weight:700}
-.okmsg{color:#0a7d2c;font-size:14px;margin-top:10px;font-weight:700}
-.center{text-align:center;padding:40px 16px;color:#888}
-.ccal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
-.cdow{font-size:12px;color:#888;text-align:center;padding:4px 0}
-.cday{border:1.5px solid #e3e3e3;border-radius:8px;background:#fff;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+:root{
+  --bg:#F4F6F8;
+  --surface:#FFFFFF;
+  --surface-subtle:#F8FAFC;
+  --ink:#0F172A;
+  --ink-secondary:#475569;
+  --ink-muted:#64748B;
+  --border:rgba(15,23,42,.09);
+  --border-strong:rgba(15,23,42,.16);
+  --primary:#059669;
+  --primary-hover:#047857;
+  --primary-soft:#ECFDF5;
+  --primary-border:#A7F3D0;
+  --amber:#D97706;
+  --amber-soft:#FFFBEB;
+  --amber-border:#FDE68A;
+  --danger:#DC2626;
+  --danger-hover:#B91C1C;
+  --danger-soft:#FEF2F2;
+  --danger-border:#FECACA;
+  --sat:#2563EB;
+  --sun:#DC2626;
+  --radius-lg:16px;
+  --radius-md:12px;
+  --radius-sm:8px;
+  --shadow-sm:0 1px 2px rgba(15,23,42,.04),0 2px 8px rgba(15,23,42,.04);
+  --shadow-lg:0 16px 40px rgba(15,23,42,.16);
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:"Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+  padding-bottom:64px;
+}
+button,input,textarea,select{font-family:inherit;color:inherit}
+
+/* Topbar */
+.topbar{
+  position:sticky;top:0;z-index:25;
+  background:rgba(255,255,255,.9);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+}
+.topbar-inner{
+  max-width:1040px;margin:0 auto;padding:10px 16px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-dot{
+  width:34px;height:34px;border-radius:10px;
+  background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:15px;flex:none;
+}
+.brand-title{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.top-actions{display:flex;align-items:center;gap:8px}
+.top-link{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:7px 12px;border-radius:10px;
+  font-size:13px;font-weight:600;color:var(--ink-secondary);
+  background:var(--surface-subtle);border:1px solid var(--border);
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+  transition:background-color .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);
+}
+.top-link:hover{background:#fff;border-color:var(--border-strong);color:var(--ink)}
+
+/* Container */
+.container{max-width:1040px;margin:0 auto;padding:16px}
+.auth-wrap{max-width:420px;margin:32px auto;padding:0 14px}
+
+/* Cards */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:18px;
+  margin-bottom:14px;box-shadow:var(--shadow-sm);
+}
+.card-head{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:10px;margin-bottom:14px;
+}
+.card-title{font-size:16px;font-weight:700;color:var(--ink)}
+.card-sub{font-size:13px;color:var(--ink-muted);margin-top:2px}
+
+/* Main Tabs */
+.tabs-bar{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-md);padding:5px;margin-bottom:16px;
+  box-shadow:var(--shadow-sm);
+}
+.tab-btn{
+  padding:9px 8px;border:none;border-radius:8px;background:transparent;
+  font-size:14px;font-weight:600;color:var(--ink-muted);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  white-space:nowrap;transition:background-color .16s var(--ease),color .16s var(--ease);
+}
+.tab-btn svg{width:17px;height:17px;flex:none}
+.tab-btn:hover{color:var(--ink)}
+.tab-btn.active{background:var(--primary);color:#fff}
+
+/* Toolbar & Month Switcher */
+.toolbar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:10px;margin-bottom:14px;
+}
+.month-pill{
+  display:inline-flex;align-items:center;gap:4px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-md);padding:4px;box-shadow:var(--shadow-sm);
+}
+.m-btn{
+  width:34px;height:34px;border:none;border-radius:8px;background:transparent;
+  color:var(--ink-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:background-color .15s var(--ease),color .15s var(--ease);
+}
+.m-btn:hover{background:var(--surface-subtle);color:var(--ink)}
+.m-label{font-size:16px;font-weight:700;padding:0 10px;min-width:116px;text-align:center}
+.toolbar-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* KPI Grid */
+.kpi-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;
+}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-md);padding:14px 16px;box-shadow:var(--shadow-sm);
+}
+.kpi-label{font-size:13px;color:var(--ink-muted);font-weight:500}
+.kpi-val{font-size:24px;font-weight:700;margin-top:4px;line-height:1.15;color:var(--ink)}
+.kpi-sub{font-size:12px;color:var(--ink-muted);margin-top:4px}
+.kpi.warn{border-color:var(--danger-border);background:var(--danger-soft)}
+.kpi.warn .kpi-val{color:var(--danger)}
+
+/* Missing Staff Strip */
+.missing-strip{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  padding:10px 14px;margin-bottom:14px;
+  background:var(--amber-soft);border:1px solid var(--amber-border);
+  border-radius:var(--radius-md);font-size:13px;color:#92400E;
+}
+.missing-strip strong{font-weight:700;margin-right:2px}
+.missing-tag{
+  padding:2px 8px;border-radius:6px;background:#fff;
+  border:1px solid var(--amber-border);color:#92400E;font-weight:600;
+}
+
+/* Segmented Controls */
+.seg{
+  display:inline-flex;gap:3px;padding:3px;
+  background:var(--surface-subtle);border:1px solid var(--border);
+  border-radius:10px;
+}
+.seg button{
+  padding:6px 12px;border:none;border-radius:7px;background:transparent;
+  font-size:13px;font-weight:600;color:var(--ink-muted);cursor:pointer;
+  transition:background-color .15s var(--ease),color .15s var(--ease);
+}
+.seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.08)}
+
+/* Admin Overview Calendar */
+.acal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.adow{font-size:13px;font-weight:600;color:var(--ink-muted);text-align:center;padding:6px 0}
+.adow.sun{color:var(--sun)}.adow.sat{color:var(--sat)}
+.aday{
+  min-height:84px;padding:7px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);
+  display:flex;flex-direction:column;gap:4px;cursor:pointer;
+  transition:border-color .15s var(--ease),box-shadow .15s var(--ease);
+}
+.aday:hover:not(.blank){border-color:var(--border-strong);box-shadow:0 2px 8px rgba(15,23,42,.06)}
+.aday.blank{background:transparent;border:none;cursor:default;min-height:0}
+.aday.full{background:var(--danger-soft);border-color:var(--danger-border)}
+.aday.custom{background:var(--amber-soft);border-color:var(--amber-border)}
+.aday-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.aday-num{font-size:14px;font-weight:700}
+.aday.sun .aday-num{color:var(--sun)}.aday.sat .aday-num{color:var(--sat)}
+.aday-cnt{font-size:12px;font-weight:700;color:var(--primary)}
+.aday.full .aday-cnt{color:var(--danger)}
+.aday.custom .aday-cnt{color:var(--amber)}
+.aday-names{
+  display:flex;flex-wrap:wrap;gap:3px;font-size:11px;line-height:1.25;
+}
+.mini-n{
+  padding:1px 5px;border-radius:4px;
+  background:var(--surface-subtle);border:1px solid var(--border);color:var(--ink-secondary);
+}
+.mini-n.ex{background:var(--amber-soft);border-color:var(--amber-border);color:#92400E}
+
+/* List Rows */
+.list-row{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;
+  padding:11px 4px;border-bottom:1px solid var(--border);font-size:14px;
+}
+.list-row:last-child{border-bottom:none}
+.row-left{display:flex;align-items:center;gap:10px;min-width:140px}
+.row-date{font-weight:700;min-width:84px}
+.pill{
+  display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.pill.ok{background:var(--primary-soft);color:var(--primary-hover)}
+.pill.full{background:var(--danger-soft);color:var(--danger)}
+.pill.warn{background:var(--amber-soft);color:#92400E}
+.pill.muted{background:var(--surface-subtle);color:var(--ink-muted)}
+.name-pills{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+.n-pill{
+  padding:3px 9px;border-radius:7px;font-size:13px;font-weight:500;
+  background:var(--surface-subtle);border:1px solid var(--border);color:var(--ink);
+}
+.n-pill.sales{background:var(--primary-soft);border-color:var(--primary-border);color:var(--primary-hover)}
+.n-pill.delivery{background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}
+.n-pill.back{background:#F5F3FF;border-color:#DDD6FE;color:#6D28D9}
+.n-pill.mgmt{background:var(--amber-soft);border-color:var(--amber-border);color:#92400E}
+.grp-filter{
+  display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;
+}
+.grp-chip{
+  padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;
+  border:1.5px solid var(--border-strong);background:var(--surface);color:var(--ink-secondary);
+  cursor:pointer;white-space:nowrap;
+  transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease);
+}
+.grp-chip.active{background:var(--ink);border-color:var(--ink);color:#fff}
+.mini-n.delivery{background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}
+.mini-n.back{background:#F5F3FF;border-color:#DDD6FE;color:#6D28D9}
+.mini-n.mgmt{background:var(--amber-soft);border-color:var(--amber-border);color:#92400E}
+.grp-ta{min-height:92px!important}
+
+/* Cap Brush & Calendar */
+.brush-bar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;
+}
+.brush-btn{
+  padding:7px 12px;border-radius:9px;font-size:13px;font-weight:600;
+  border:1.5px solid var(--border-strong);background:var(--surface);color:var(--ink-secondary);
+  cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease),color .15s var(--ease);
+}
+.brush-btn.active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary-hover)}
+.ccal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cday{
+  min-height:66px;padding:6px 4px;border-radius:10px;
+  border:1.5px solid var(--border);background:var(--surface);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  cursor:pointer;user-select:none;
+  transition:border-color .15s var(--ease),background-color .15s var(--ease),transform .12s var(--ease);
+}
+.cday:hover:not(.blank){border-color:var(--border-strong)}
+.cday:active:not(.blank){transform:scale(.96)}
+.cday.blank{background:transparent;border:none;cursor:default;min-height:0}
 .cday .n{font-size:15px;font-weight:700}
-.cday .cc{font-size:11px;color:#888}
-.cday.custom{background:#fff7e6;border-color:#e6a23c}
-.cday.custom .cc{color:#b26a00;font-weight:700}
-.cday.blank{background:transparent;border:none;cursor:default}
+.cday .cc{font-size:12px;font-weight:700;color:var(--ink-muted)}
+.cday .bk{font-size:11px;color:var(--ink-muted)}
+.cday.custom{background:var(--amber-soft);border-color:var(--amber)}
+.cday.custom .cc{color:#B45309}
+.cday.over{background:var(--danger-soft);border-color:var(--danger)}
+.cday.over .bk{color:var(--danger);font-weight:700}
+
+/* Bento 2-col for Rules & Staff */
+.bento-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* Forms */
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.field label small{font-weight:400;color:var(--ink-muted)}
+input[type=number],input[type=password],input[type=text],input[type=date],input[type=month],textarea{
+  width:100%;border:1.5px solid var(--border-strong);border-radius:10px;
+  padding:10px 12px;font-size:15px;background:var(--surface);
+  transition:border-color .16s var(--ease),box-shadow .16s var(--ease);
+}
+input:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(5,150,105,.14)}
+textarea{min-height:176px;line-height:1.7;resize:vertical}
+
+/* Stepper */
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.step-btn{
+  width:38px;height:38px;border-radius:10px;
+  border:1.5px solid var(--border-strong);background:var(--surface-subtle);
+  font-size:18px;font-weight:700;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.step-btn:hover{background:#fff;border-color:var(--primary);color:var(--primary)}
+.stepper input{width:76px;text-align:center;font-weight:700;padding:8px}
+
+.date-row{display:flex;gap:8px;align-items:center}
+.date-row input{flex:1}
+
+/* Exempt Chips */
+.exlist{display:flex;flex-wrap:wrap;gap:7px}
+.exlist label{
+  margin:0;font-weight:500;font-size:13px;
+  border:1.5px solid var(--border-strong);border-radius:9px;
+  padding:6px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  background:var(--surface);transition:background-color .15s var(--ease),border-color .15s var(--ease);
+}
+.exlist label.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-hover);font-weight:700}
+.exlist input{accent-color:var(--primary);width:15px;height:15px}
+
+/* Buttons */
+.btn-primary{
+  padding:11px 18px;border:none;border-radius:10px;
+  background:var(--primary);color:#fff;font-size:15px;font-weight:700;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:background-color .16s var(--ease),opacity .16s var(--ease);
+}
+.btn-primary:hover:not(:disabled){background:var(--primary-hover)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{
+  padding:9px 14px;border-radius:10px;
+  background:var(--surface);color:var(--ink);
+  border:1px solid var(--border-strong);font-size:14px;font-weight:600;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:background-color .15s var(--ease),border-color .15s var(--ease);
+}
+.btn-secondary:hover:not(:disabled){background:var(--surface-subtle);border-color:var(--ink-muted)}
+.btn-secondary:disabled{opacity:.5;cursor:not-allowed}
+.btn-danger{
+  padding:10px 16px;border-radius:10px;
+  background:var(--danger);color:#fff;border:none;
+  font-size:14px;font-weight:700;cursor:pointer;
+  transition:background-color .16s var(--ease);
+}
+.btn-danger:hover{background:var(--danger-hover)}
+.btn-danger-ghost{
+  padding:7px 12px;border-radius:8px;
+  background:var(--danger-soft);color:var(--danger);
+  border:1px solid var(--danger-border);font-size:13px;font-weight:600;cursor:pointer;
+}
+.btn-danger-ghost:hover{background:#FEE2E2}
+
+.inline-err{
+  margin-top:10px;padding:10px 12px;border-radius:8px;
+  background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger-border);
+  font-size:13px;font-weight:600;display:none;
+}
+.inline-err.show{display:block}
+.danger-card{border-color:var(--danger-border);background:#FFFBFB}
+.danger-card .card-title{color:var(--danger)}
+
+/* Modal & Toast */
+.modal-bg{
+  position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.45);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  opacity:0;pointer-events:none;transition:opacity .18s var(--ease);
+}
+.modal-bg.open{opacity:1;pointer-events:auto}
+.modal{
+  width:100%;max-width:420px;background:#fff;border-radius:16px;
+  padding:20px;box-shadow:var(--shadow-lg);
+  transform:scale(.96);transition:transform .18s var(--ease);
+}
+.modal-bg.open .modal{transform:scale(1)}
+.modal-title{font-size:17px;font-weight:700}
+.modal-body{font-size:14px;color:var(--ink-secondary);margin-top:8px;line-height:1.6}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+
+.toast{
+  position:fixed;top:66px;left:50%;transform:translate(-50%,-16px);
+  z-index:70;padding:10px 16px;border-radius:10px;
+  background:#0F172A;color:#fff;font-size:14px;font-weight:600;
+  box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;
+  transition:opacity .2s var(--ease),transform .2s var(--ease);
+  max-width:calc(100vw - 32px);text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.ok{background:var(--primary)}
+.toast.err{background:var(--danger)}
+
+.center-msg{text-align:center;padding:48px 16px;color:var(--ink-muted);font-size:15px}
+
+@media (max-width:760px){
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .container{padding:12px 10px 20px}
+  .topbar-inner{padding:9px 12px}
+  .card{padding:14px 12px;border-radius:14px}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .kpi{padding:12px}
+  .kpi-val{font-size:21px}
+  .bento-2{grid-template-columns:1fr;gap:12px}
+  /* Fixed native-style bottom tab bar on mobile */
+  .tabs-bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:35;
+    margin:0;border-radius:0;border:none;border-top:1px solid var(--border);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.95);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 -4px 16px rgba(15,23,42,.06);
+  }
+  .tab-btn{
+    flex-direction:column;gap:3px;padding:6px 2px;border-radius:10px;
+    font-size:11px;line-height:1.2;
+  }
+  .tab-btn svg{width:20px;height:20px}
+  .tab-btn.active{background:var(--primary-soft);color:var(--primary)}
+  /* Stacked full-width toolbar on mobile */
+  .toolbar{flex-direction:column;align-items:stretch;gap:8px}
+  .month-pill{width:100%;justify-content:space-between}
+  .toolbar-right{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .toolbar-right button{width:100%;padding:10px 12px}
+  /* Mobile calendar cells */
+  .acal,.ccal{gap:4px}
+  .aday{min-height:60px;padding:5px 3px;align-items:center;justify-content:space-between;border-radius:9px}
+  .aday-top{flex-direction:column;gap:2px}
+  .aday-names{display:none}
+  .cday{min-height:62px;border-radius:9px}
+  /* Prevent iOS Safari input auto-zoom */
+  input[type=number],input[type=password],input[type=text],input[type=date],input[type=month],textarea{font-size:16px}
+  .seg{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+  .seg button{padding:7px 4px;font-size:12px;white-space:nowrap}
+  /* Bottom sheet modal on mobile */
+  .modal-bg{align-items:flex-end;padding:0}
+  .modal{
+    max-width:100%;border-radius:20px 20px 0 0;
+    padding:20px 16px calc(22px + env(safe-area-inset-bottom));
+    transform:translateY(100%);
+  }
+  .modal-bg.open .modal{transform:translateY(0)}
+  .modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .modal-actions button:only-child{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
 </style>
 </head>
 <body>
-<header><h1>排班設定</h1><a href="index.html">← 回填寫頁</a></header>
-<div id="view"><div class="center">讀取中…</div></div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-dot">管</div>
+      <span class="brand-title">排班管理後台</span>
+    </div>
+    <div class="top-actions" id="top-actions">
+      <a href="index.html" class="top-link">← 回填寫頁</a>
+    </div>
+  </div>
+</header>
+
+<div id="view"><div class="center-msg">讀取設定中…</div></div>
+
+<div class="modal-bg" id="modal-bg" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 var TKEY='shift_admin_token';
 var token=sessionStorage.getItem(TKEY)||'';
 var cfg=null;
+var activeTab='overview';
+var overviewMode='calendar';
+var activeGroup='銷售';
+var staffFilter='all';
+var selectedMonth='';
+var capBrush='cycle';
+var cachedExport=null;
+var cachedCaps={};
+var cachedStats=null;
+var toastTimer=null;
+var WD=['日','一','二','三','四','五','六'];
+var GROUP_ORDER=['銷售','外送','後場','管理'];
+var GROUP_CLS={'銷售':'sales','外送':'delivery','後場':'back','管理':'mgmt'};
 
+function getGroups(){
+  if(cfg&&cfg.groups)return cfg.groups;
+  var out={'銷售':[],'外送':[],'後場':[],'管理':[]};
+  (cfg&&cfg.staff||[]).forEach(function(n){
+    if(['英豪','明誼','季澤','柏凱','哲誠'].indexOf(n)>=0)out['外送'].push(n);
+    else if(n==='俊霖')out['後場'].push(n);
+    else if(n==='榮德')out['管理'].push(n);
+    else out['銷售'].push(n);
+  });
+  return out;
+}
+function groupOf(name){
+  var gs=getGroups();
+  for(var i=0;i<GROUP_ORDER.length;i++){
+    if((gs[GROUP_ORDER[i]]||[]).indexOf(name)>=0)return GROUP_ORDER[i];
+  }
+  return '銷售';
+}
+
+function showToast(msg,type){
+  var el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className='toast show'+(type?' '+type:'');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){el.className='toast';},2600);
+}
+function openModal(title,bodyHtml,buttons){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').innerHTML=bodyHtml;
+  var act=document.getElementById('modal-actions');
+  act.innerHTML='';
+  buttons.forEach(function(b){
+    var btn=document.createElement('button');
+    btn.className=b.cls||'btn-secondary';
+    btn.textContent=b.label;
+    btn.onclick=function(){closeModal();if(b.onClick)b.onClick();};
+    act.appendChild(btn);
+  });
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
+document.getElementById('modal-bg').onclick=function(e){if(e.target===this)closeModal();};
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtMonth(m){var p=m.split('-');return p[0]+' 年 '+parseInt(p[1],10)+' 月';}
+function fmtShort(ds){return parseInt(ds.slice(5,7),10)+'/'+parseInt(ds.slice(8),10);}
+function addMonth(m,k){
+  var p=m.split('-'),y=+p[0],mo=+p[1]+k;
+  if(mo<1){mo=12;y--;}if(mo>12){mo=1;y++;}
+  return y+'-'+String(mo).padStart(2,'0');
+}
 function dDiff(a,b){
   var da=new Date(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10));
   var db=new Date(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10));
@@ -65,317 +551,606 @@ async function api(p,opt){
   var j=null;try{j=await r.json();}catch(e){}
   return {status:r.status,body:j};
 }
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
 async function boot(){
   var r=await api('/api/config');
-  if(r.status!==200||!r.body){document.getElementById('view').innerHTML='<div class="center">讀取設定失敗，請檢查網路後重新整理</div>';return;}
+  if(r.status!==200||!r.body){
+    document.getElementById('view').innerHTML='<div class="center-msg">讀取設定失敗，請檢查網路後重新整理</div>';
+    return;
+  }
   cfg=r.body;
+  var t=new Date();
+  var curM=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0');
+  selectedMonth=cfg.openFrom?cfg.openFrom.slice(0,7):curM;
+  if(token&&cfg.hasAdminToken){
+    var vr=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token})});
+    if(vr.status===200&&vr.body){cfg=vr.body;}
+    else{token='';sessionStorage.removeItem(TKEY);}
+  }
   render();
 }
 
+function updateTopActions(){
+  var box=document.getElementById('top-actions');
+  var h='<a href="index.html" class="top-link">← 回填寫頁</a>';
+  if(token&&cfg&&cfg.hasAdminToken){
+    h+='<button class="top-link" id="btn-logout">登出</button>';
+  }
+  box.innerHTML=h;
+  var lo=document.getElementById('btn-logout');
+  if(lo)lo.onclick=function(){token='';sessionStorage.removeItem(TKEY);render();showToast('已登出管理後台');};
+}
+
 function render(){
+  updateTopActions();
   var v=document.getElementById('view');
   if(!cfg.hasAdminToken){renderSetup(v);return;}
   if(!token){renderLock(v);return;}
-  renderForm(v);
+  renderConsole(v);
 }
 
 function renderSetup(v){
-  v.innerHTML='<section><h2>初次設定</h2>'
-    +'<div class="hint">請設定管理密碼（至少 4 碼）。</div>'
-    +'<label>管理密碼</label><input type="password" id="pw1" inputmode="numeric" placeholder="至少 4 碼"/>'
-    +'<label>再輸入一次</label><input type="password" id="pw2" inputmode="numeric" placeholder="確認密碼"/>'
-    +'<div class="err" id="msg"></div>'
-    +'<button class="bigbtn" id="ok">設定密碼並繼續</button></section>';
+  v.innerHTML='<div class="auth-wrap"><section class="card">'
+    +'<div class="card-head"><div><div class="card-title">初次設定管理密碼</div><div class="card-sub">請設定一組至少 4 碼的管理密碼，日後修改排班規則需驗證</div></div></div>'
+    +'<div class="field"><label>管理密碼</label><input type="password" id="pw1" inputmode="numeric" placeholder="至少 4 碼"/></div>'
+    +'<div class="field"><label>再輸入一次</label><input type="password" id="pw2" inputmode="numeric" placeholder="確認密碼"/></div>'
+    +'<div class="inline-err" id="msg"></div>'
+    +'<button class="btn-primary" id="ok" style="width:100%;margin-top:14px">設定密碼並進入後台</button>'
+    +'</section></div>';
   document.getElementById('ok').onclick=async function(){
     var a=document.getElementById('pw1').value,b=document.getElementById('pw2').value;
     var m=document.getElementById('msg');
-    if(a.length<4){m.textContent='密碼至少 4 碼';return;}
-    if(a!==b){m.textContent='兩次輸入不一致';return;}
-    m.textContent='';
+    if(a.length<4){m.textContent='密碼至少 4 碼';m.classList.add('show');return;}
+    if(a!==b){m.textContent='兩次輸入不一致';m.classList.add('show');return;}
+    m.classList.remove('show');
     var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({newToken:a})});
     if(r.status===200&&r.body&&r.body.ok){
-      token=a;sessionStorage.setItem(TKEY,token);cfg=r.body;render();
-    }else{m.textContent='設定失敗，請再試一次';}
+      token=a;sessionStorage.setItem(TKEY,token);cfg=r.body;
+      showToast('管理密碼設定完成','ok');render();
+    }else{m.textContent='設定失敗，請再試一次';m.classList.add('show');}
   };
 }
 
 function renderLock(v,err){
-  v.innerHTML='<section><h2>管理員登入</h2>'
-    +'<div class="hint">請輸入管理密碼。</div>'
-    +'<label>管理密碼</label><input type="password" id="pw" inputmode="numeric" placeholder="管理密碼"/>'
-    +'<div class="err" id="msg">'+(err||'')+'</div>'
-    +'<button class="bigbtn" id="ok">登入</button></section>';
+  v.innerHTML='<div class="auth-wrap"><section class="card">'
+    +'<div class="card-head"><div><div class="card-title">管理員登入</div><div class="card-sub">請輸入管理密碼以存取排班總覽與設定</div></div></div>'
+    +'<div class="field"><label>管理密碼</label><input type="password" id="pw" inputmode="numeric" placeholder="請輸入管理密碼" autocomplete="current-password"/></div>'
+    +'<div class="inline-err'+(err?' show':'')+'" id="msg">'+esc(err||'')+'</div>'
+    +'<button class="btn-primary" id="ok" style="width:100%;margin-top:14px">登入後台</button>'
+    +'</section></div>';
   var go=async function(){
     var pw=document.getElementById('pw').value;
     if(!pw)return;
+    var btn=document.getElementById('ok');btn.disabled=true;btn.textContent='驗證中…';
     var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:pw})});
     if(r.status===200&&r.body){
-      token=pw;sessionStorage.setItem(TKEY,token);cfg=r.body;render();
+      token=pw;sessionStorage.setItem(TKEY,token);cfg=r.body;
+      showToast('已登入管理後台','ok');render();
     }else{
-      renderLock(document.getElementById('view'),'密碼錯誤，請重試');
+      renderLock(document.getElementById('view'),'密碼錯誤，請重新輸入');
     }
   };
   document.getElementById('ok').onclick=go;
   document.getElementById('pw').onkeydown=function(e){if(e.key==='Enter')go();};
+  setTimeout(function(){var el=document.getElementById('pw');if(el)el.focus();},60);
 }
 
-function renderForm(v){
-  var staffTxt=cfg.staff.join('\n');
-  var t=new Date();var curM=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0');
-  var schedMonth=cfg.openFrom?cfg.openFrom.slice(0,7):curM;
-  var h='<section><h2>休假一覽</h2>'
-    +'<div style="display:flex;gap:8px;align-items:center">'
-    +'<input type="month" id="v_month" style="max-width:170px" value="'+schedMonth+'"/>'
-    +'<button class="ghostbtn" id="v_reload" style="width:auto;margin-top:0;padding:10px 18px">重新整理</button>'
-    +'<button class="ghostbtn" id="v_xlsx" style="width:auto;margin-top:0;padding:10px 18px">匯出 Excel</button>'
-    +'</div>'
-    +'<div class="hint">「最長未休」超過 7 天會以紅色標示。</div>'
-    +'<div id="sched" style="margin-top:6px"><div class="hint">讀取中…</div></div>'
-    +'</section>'
-    +'<section><h2>單日人數上限</h2>'
-    +'<div class="hint">某些日子想限制更少人休假（例如只准 2～3 人）時，點該日期切換：預設 → 3 → 2 → 1 → 預設。橘色為自訂日期，點一下立即生效。</div>'
-    +'<div style="margin-top:8px"><input type="month" id="c_month" style="max-width:170px" value="'+schedMonth+'"/></div>'
-    +'<div id="capcal"><div class="hint">讀取中…</div></div>'
-    +'<div class="err" id="capmsg"></div>'
-    +'</section>'
-    +'<section><h2>休假規則</h2>'
-    +'<label>每日休假人數上限</label>'
-    +'<input type="number" class="num" id="f_cap" min="1" max="20" value="'+cfg.maxLeave+'"/>'
-    +'<label>每週每人休假天數上限</label>'
-    +'<input type="number" class="num" id="f_weekly" min="1" max="7" value="'+cfg.weeklyCap+'"/>'
-    +'<label>開放起始日 <small>（留空表示不限制）</small></label>'
-    +'<input type="date" id="f_openfrom" style="max-width:190px" value="'+(cfg.openFrom||'')+'"/>'
-    +'<label>開放結束日 <small>（留空表示不限制）</small></label>'
-    +'<input type="date" id="f_opento" style="max-width:190px" value="'+(cfg.openTo||'')+'"/>'
-    +'</section>'
-    +'<section><h2>人員</h2>'
-    +'<label>員工名單 <small>（一人一行）</small></label>'
-    +'<textarea id="f_staff">'+esc(staffTxt)+'</textarea>'
-    +'<label>不佔名額人員</label>'
-    +'<div class="exlist" id="exlist"></div>'
-    +'<label>重設個人密碼 <small>（重設後需重新設定）</small></label>'
-    +'<div id="pinlist"><div class="hint">讀取中…</div></div>'
-    +'</section>'
-    +'<section><h2>管理密碼</h2>'
-    +'<label>新密碼 <small>（留空表示不更換）</small></label>'
-    +'<input type="password" id="f_newpw" inputmode="numeric" placeholder="新密碼（至少 4 碼）"/>'
-    +'<div class="err" id="msg"></div><div class="okmsg" id="okmsg"></div>'
-    +'<button class="bigbtn" id="save">儲存設定</button>'
-    +'<button class="ghostbtn" id="logout">登出</button>'
-    +'</section>'
-    +'<section><h2 style="color:#c0392b">危險區</h2>'
-    +'<label>清空排假月份</label>'
-    +'<input type="month" id="f_clearmonth" style="max-width:170px" value="'+schedMonth+'"/>'
-    +'<div class="hint">僅刪除該月排假資料（保留個人密碼），無法復原。</div>'
-    +'<button class="ghostbtn" id="clear" style="color:#c0392b;border-color:#c0392b">清空該月排假</button>'
-    +'</section>';
+function renderConsole(v){
+  var h='<main class="container">'
+    +'<nav class="tabs-bar" role="tablist">'
+    +'<button class="tab-btn'+(activeTab==='overview'?' active':'')+'" data-tab="overview">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
+      +'<span>休假總覽</span></button>'
+    +'<button class="tab-btn'+(activeTab==='caps'?' active':'')+'" data-tab="caps">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>'
+      +'<span>單日上限</span></button>'
+    +'<button class="tab-btn'+(activeTab==='rules'?' active':'')+'" data-tab="rules">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
+      +'<span>規則名單</span></button>'
+    +'<button class="tab-btn'+(activeTab==='security'?' active':'')+'" data-tab="security">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+      +'<span>密碼維護</span></button>'
+    +'</nav>'
+    +'<div id="tab-content"></div>'
+    +'</main>';
   v.innerHTML=h;
-  var loadSched=async function(){
-    var box=document.getElementById('sched');if(!box)return;
-    var m=document.getElementById('v_month').value;
-    if(!/^\d{4}-\d{2}$/.test(m)){box.innerHTML='<div class="hint">月份格式錯誤</div>';return;}
-    box.innerHTML='<div class="hint">讀取中…</div>';
-    try{
-      var r=await api('/api/export?month='+m);
-      if(r.status!==200||!r.body){box.innerHTML='<div class="hint">讀取失敗</div>';return;}
-      var subs=r.body.submissions||[];
-      var capsR=await api('/api/caps?month='+m);
-      var caps=(capsR.body&&capsR.body.caps)||{};
-      var capFor=function(d){return (caps[d]>=1)?caps[d]:cfg.maxLeave;};
-      var byDay={};
-      subs.forEach(function(s){(s.leave||[]).forEach(function(d){(byDay[d]=byDay[d]||[]).push(s.name);});});
-      var days=Object.keys(byDay).sort();
-      var h='';
-      if(!days.length){h='<div class="hint">這個月還沒有人送出</div>';}
-      else{
-        days.forEach(function(d){
-          var names=byDay[d].slice().sort();
-          var cnt=names.filter(function(n){return cfg.exempt.indexOf(n)<0;}).length;
-          var cap=capFor(d);
-          var full=cnt>=cap;
-          var wd='日一二三四五六'[new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)).getDay()];
-          h+='<div style="display:flex;gap:8px;align-items:baseline;padding:8px 2px;border-bottom:1px solid #f0f0f0;font-size:14px">'
-            +'<span style="white-space:nowrap;font-weight:700;min-width:88px">'+parseInt(d.slice(5,7),10)+'/'+parseInt(d.slice(8,10),10)+'（'+wd+'）</span>'
-            +'<span style="white-space:nowrap;font-weight:700;color:'+(full?'#c0392b':'#0a7d2c')+'">'+cnt+'/'+cap+(full?' 滿':'')+'</span>'
-            +'<span style="color:#333">'+names.join('、')+'</span></div>';
-        });
-      }
-      var per={};
-      subs.forEach(function(s){per[s.name]=(s.leave||[]).slice().sort();});
-      var pn=Object.keys(per).sort();
-      var mFirst=m+'-01',mLast=m+'-'+String(lastDayOf(m)).padStart(2,'0');
-      var pStart=mFirst,pEnd=mLast;
-      if(cfg.openFrom&&cfg.openFrom>mFirst&&cfg.openFrom<=mLast)pStart=cfg.openFrom;
-      if(cfg.openTo&&cfg.openTo>=mFirst)pEnd=cfg.openTo;
-      if(pEnd<pStart){pStart=mFirst;pEnd=mLast;}
-      if(pn.length){
-        h+='<div class="hint" style="margin:12px 0 4px">每人小計</div>';
-        pn.forEach(function(n){
-          var ds=per[n].map(function(d){return parseInt(d.slice(5,7),10)+'/'+parseInt(d.slice(8,10),10);});
-          var gap=maxGapDays(per[n],pStart,pEnd);
-          var warn=gap>7;
-          h+='<div style="font-size:13px;color:#555;padding:5px 2px;border-bottom:1px solid #f5f5f5">'+n+'：'
-            +(ds.length?ds.join('、')+'（共'+ds.length+'天）':'未排')
-            +'｜最長 <span style="font-weight:700;color:'+(warn?'#c0392b':'#0a7d2c')+'">'+gap+' 天未休</span>'
-            +(warn?' ⚠️':'')+'</div>';
-        });
-      }
-      box.innerHTML=h;
-    }catch(e){box.innerHTML='<div class="hint">讀取失敗，請檢查網路</div>';}
-  };
-  document.getElementById('v_reload').onclick=loadSched;
-  loadSched();
-  var dayCaps={};
-  var renderCapCal=async function(){
-    var box=document.getElementById('capcal');if(!box)return;
-    var m=document.getElementById('c_month').value;
-    if(!/^\d{4}-\d{2}$/.test(m)){box.innerHTML='<div class="hint">月份格式錯誤</div>';return;}
-    box.innerHTML='<div class="hint">讀取中…</div>';
-    try{
-      var r=await api('/api/caps?month='+m);
-      dayCaps=(r.body&&r.body.caps)||{};
-    }catch(e){dayCaps={};}
-    var p=m.split('-'),y=+p[0],mo=+p[1];
-    var first=new Date(y,mo-1,1).getDay(),dim=new Date(y,mo,0).getDate();
-    var h='<div class="ccal">';
-    ['日','一','二','三','四','五','六'].forEach(function(w){h+='<div class="cdow">'+w+'</div>';});
-    for(var i=0;i<first;i++)h+='<div class="cday blank"></div>';
-    for(var d=1;d<=dim;d++){
-      var ds=m+'-'+String(d).padStart(2,'0');
-      var cv=dayCaps[ds],custom=cv>=1;
-      h+='<div class="cday'+(custom?' custom':'')+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="cc">'+(custom?cv+' 人':'預設'+cfg.maxLeave)+'</span></div>';
-    }
-    h+='</div>';
-    box.innerHTML=h;
-    box.querySelectorAll('.cday[data-ds]').forEach(function(el){
-      el.onclick=async function(){
-        var ds=el.getAttribute('data-ds');
-        var cur=dayCaps[ds]>=1?dayCaps[ds]:null;
-        var nxt=cur===null?3:(cur===3?2:(cur===2?1:null));
-        var msg=document.getElementById('capmsg');msg.textContent='';
-        var payload={};payload[ds]=nxt;
-        var r2=await api('/api/caps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,caps:payload})});
-        if(r2.status===403){
-          token='';sessionStorage.removeItem(TKEY);
-          renderLock(document.getElementById('view'),'密碼錯誤或已失效，請重新登入');
-          return;
-        }
-        if(r2.status!==200||!r2.body||!r2.body.ok){msg.textContent='儲存失敗，請重試';return;}
-        if(nxt===null)delete dayCaps[ds];else dayCaps[ds]=nxt;
-        renderCapCal();
-      };
-    });
-  };
-  document.getElementById('c_month').onchange=renderCapCal;
-  renderCapCal();
-  document.getElementById('v_xlsx').onclick=async function(){
-    var m=document.getElementById('v_month').value;
-    if(!/^\d{4}-\d{2}$/.test(m)){alert('月份格式錯誤');return;}
-    var btn=this;btn.disabled=true;btn.textContent='匯出中…';
-    try{
-      var r=await fetch('/api/export-xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,month:m})});
-      if(r.status!==200){var j=null;try{j=await r.json();}catch(e){}alert('匯出失敗：'+((j&&j.error)||r.status));return;}
-      var blob=await r.blob();
-      var a=document.createElement('a');
-      a.href=URL.createObjectURL(blob);
-      a.download='排假-'+m+'.xlsx';
-      document.body.appendChild(a);a.click();
-      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
-    }catch(e){alert('匯出失敗，請檢查網路');}
-    btn.disabled=false;btn.textContent='匯出 Excel';
-  };
-  document.getElementById('clear').onclick=async function(){
-    var m=document.getElementById('f_clearmonth').value;
-    if(!/^\d{4}-\d{2}$/.test(m)){alert('月份格式錯誤');return;}
-    if(!confirm('確定清空 '+m+' 的排假資料？此動作無法復原。'))return;
-    if(!confirm('再次確認刪除？'))return;
-    var r=await api('/api/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,month:m})});
-    if(r.status===200&&r.body&&r.body.ok){alert('已清空 '+m+'，共刪除 '+r.body.deleted+' 筆排假');loadSched();}
-    else if(r.status===403){alert('管理密碼錯誤或已失效，請重新登入');}
-    else{alert('清空失敗，請檢查網路後再試');}
-  };
-  var buildEx=function(){
-    var names=document.getElementById('f_staff').value.split('\n').map(function(s){return s.trim();}).filter(Boolean);
-    var checked={};
-    var hadInputs=document.querySelectorAll('#exlist input').length>0;
-    document.querySelectorAll('#exlist input:checked').forEach(function(c){checked[c.value]=1;});
-    var box=document.getElementById('exlist');
-    box.innerHTML='';
-    names.forEach(function(n){
-      var lab=document.createElement('label');
-      var cb=document.createElement('input');
-      cb.type='checkbox';cb.value=n;
-      if(checked[n]||(!hadInputs&&cfg.exempt.indexOf(n)>=0))cb.checked=true;
-      cb.onchange=function(){lab.classList.toggle('on',cb.checked);};
-      lab.appendChild(cb);lab.appendChild(document.createTextNode(n));
-      if(cb.checked)lab.classList.add('on');
-      box.appendChild(lab);
-    });
-  };
-  var buildPinList=function(){
-    var box=document.getElementById('pinlist');if(!box)return;box.innerHTML='';
-    var names=document.getElementById('f_staff').value.split('\n').map(function(s){return s.trim();}).filter(Boolean);
-    var set={};(cfg.pinSet||[]).forEach(function(n){set[n]=1;});
-    if(!names.length){box.innerHTML='<div class="hint">尚無員工名單</div>';return;}
-    names.forEach(function(n){
-      var row=document.createElement('div');
-      row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:9px 2px;border-bottom:1px solid #f0f0f0;font-size:14px';
-      var left=document.createElement('span');left.textContent=n;row.appendChild(left);
-      var right=document.createElement('span');
-      if(set[n]){
-        right.innerHTML='<span style="color:#0a7d2c;font-size:13px;margin-right:8px">已設定</span>';
-        var btn=document.createElement('button');btn.textContent='重設';
-        btn.style.cssText='padding:6px 14px;border-radius:20px;background:#fff;color:#666;border:1.5px solid #ddd;font-size:13px;cursor:pointer';
-        btn.onclick=function(){resetPin(n);};
-        right.appendChild(btn);
-      }else{right.innerHTML='<span style="color:#aaa;font-size:13px">未設定</span>';}
-      row.appendChild(right);box.appendChild(row);
-    });
-  };
-  var resetPin=async function(n){
-    if(!confirm('確定要重設「'+n+'」的 4 位數密碼嗎？\n他下次進來要重新設定一組。'))return;
-    var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,resetPin:n})});
-    if(r.status===200&&r.body){cfg=r.body;buildPinList();}
-    else{alert('重設失敗，請重試');}
-  };
-  document.getElementById('f_staff').oninput=function(){buildEx();buildPinList();};
-  buildEx();buildPinList();
-  document.getElementById('logout').onclick=function(){
-    token='';sessionStorage.removeItem(TKEY);render();
-  };
-  document.getElementById('save').onclick=async function(){
-    var m=document.getElementById('msg'),okm=document.getElementById('okmsg');
-    m.textContent='';okm.textContent='';
-    var cap=parseInt(document.getElementById('f_cap').value,10);
-    var weekly=parseInt(document.getElementById('f_weekly').value,10);
-    var staff=document.getElementById('f_staff').value.split('\n').map(function(s){return s.trim();}).filter(Boolean);
-    var exChecked=[];document.querySelectorAll('#exlist input:checked').forEach(function(c){exChecked.push(c.value);});
-    var newpw=document.getElementById('f_newpw').value;
-    var openfrom=document.getElementById('f_openfrom').value;
-    var opento=document.getElementById('f_opento').value;
-    if(!(cap>=1&&cap<=20)){m.textContent='每天人數請填 1～20';return;}
-    if(!(weekly>=1&&weekly<=7)){m.textContent='每週天數請填 1～7';return;}
-    if(openfrom&&!/^\d{4}-\d{2}-\d{2}$/.test(openfrom)){m.textContent='起始日格式錯誤';return;}
-    if(opento&&!/^\d{4}-\d{2}-\d{2}$/.test(opento)){m.textContent='結束日格式錯誤';return;}
-    if(openfrom&&opento&&opento<openfrom){m.textContent='結束日不能早於起始日';return;}
-    if(!staff.length){m.textContent='員工名單不能空白';return;}
-    if(newpw&&newpw.length<4){m.textContent='新密碼至少 4 碼';return;}
-    var payload={token:token,maxLeave:cap,weeklyCap:weekly,openFrom:openfrom,openTo:opento,staff:staff,exempt:exChecked};
-    if(newpw)payload.newToken=newpw;
-    var btn=document.getElementById('save');btn.disabled=true;btn.textContent='儲存中…';
-    var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    btn.disabled=false;btn.textContent='儲存設定';
-    if(r.status===403){
-      token='';sessionStorage.removeItem(TKEY);
-      renderLock(document.getElementById('view'),'密碼錯誤或已失效，請重新登入');
+  v.querySelectorAll('.tab-btn').forEach(function(b){
+    b.onclick=function(){activeTab=b.getAttribute('data-tab');renderConsole(v);};
+  });
+  var box=document.getElementById('tab-content');
+  if(activeTab==='overview')renderOverview(box);
+  else if(activeTab==='caps')renderCapsTab(box);
+  else if(activeTab==='rules')renderRulesTab(box);
+  else if(activeTab==='security')renderSecurityTab(box);
+}
+
+function monthToolbarHtml(extraRight){
+  return '<div class="toolbar">'
+    +'<div class="month-pill">'
+    +'<button class="m-btn" id="m-prev" aria-label="上個月"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>'
+    +'<span class="m-label">'+fmtMonth(selectedMonth)+'</span>'
+    +'<button class="m-btn" id="m-next" aria-label="下個月"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>'
+    +'</div>'
+    +'<div class="toolbar-right">'+(extraRight||'')+'</div>'
+    +'</div>';
+}
+
+/* ==================== TAB 1: OVERVIEW ==================== */
+async function renderOverview(box){
+  box.innerHTML=monthToolbarHtml(
+    '<button class="btn-secondary" id="btn-reload">重新整理</button>'
+    +'<button class="btn-primary" id="btn-xlsx">匯出 Excel</button>'
+  )+'<div id="ov-body"><div class="center-msg">讀取本月排假資料中…</div></div>';
+
+  document.getElementById('m-prev').onclick=function(){selectedMonth=addMonth(selectedMonth,-1);renderOverview(box);};
+  document.getElementById('m-next').onclick=function(){selectedMonth=addMonth(selectedMonth,1);renderOverview(box);};
+  document.getElementById('btn-reload').onclick=function(){renderOverview(box);};
+  document.getElementById('btn-xlsx').onclick=exportExcel;
+
+  try{
+    var res=await Promise.all([
+      api('/api/export?month='+selectedMonth),
+      api('/api/caps?month='+selectedMonth)
+    ]);
+    if(res[0].status!==200||!res[0].body){
+      document.getElementById('ov-body').innerHTML='<div class="center-msg">讀取失敗，請稍後重試</div>';
       return;
     }
-    if(r.status!==200||!r.body||!r.body.ok){m.textContent='儲存失敗：'+((r.body&&r.body.error)||('HTTP '+r.status));return;}
-    if(newpw){token=newpw;sessionStorage.setItem(TKEY,token);}
-    cfg=r.body;okm.textContent='已儲存 ✓';document.getElementById('f_newpw').value='';buildPinList();
-    window.scrollTo(0,document.body.scrollHeight);
+    cachedExport=res[0].body;
+    cachedCaps=(res[1].body&&res[1].body.caps)||{};
+    drawOverviewBody();
+  }catch(e){
+    document.getElementById('ov-body').innerHTML='<div class="center-msg">連線失敗，請檢查網路</div>';
+  }
+}
+
+function drawOverviewBody(){
+  var wrap=document.getElementById('ov-body');
+  if(!wrap||!cachedExport)return;
+  var gs=getGroups();
+  var subs=cachedExport.submissions||[];
+  var capFor=function(d){return (cachedCaps[d]>=1)?cachedCaps[d]:cfg.maxLeave;};
+  var inScope=function(name){return activeGroup==='全部'||groupOf(name)===activeGroup;};
+  var scopeStaff=activeGroup==='全部'?cfg.staff:(gs[activeGroup]||[]);
+
+  var byDay={};
+  var per={};
+  var totalPersonDays=0;
+
+  subs.forEach(function(s){
+    var arr=(s.leave||[]).slice().sort();
+    per[s.name]=arr;
+    if(inScope(s.name)){
+      totalPersonDays+=arr.length;
+      arr.forEach(function(d){(byDay[d]=byDay[d]||[]).push(s.name);});
+    }
+  });
+
+  var submittedNames=scopeStaff.filter(function(n){return per[n]&&per[n].length>0;});
+  var missingStaff=scopeStaff.filter(function(n){return !per[n]||per[n].length===0;});
+
+  var dim=lastDayOf(selectedMonth);
+  var isSalesScope=(activeGroup==='銷售'||activeGroup==='全部');
+  var fullDays=0;
+  for(var d=1;d<=dim;d++){
+    var ds=selectedMonth+'-'+String(d).padStart(2,'0');
+    var names=byDay[ds]||[];
+    var salesCnt=names.filter(function(n){return groupOf(n)==='銷售';}).length;
+    if(isSalesScope&&salesCnt>=capFor(ds))fullDays++;
+  }
+
+  var mFirst=selectedMonth+'-01',mLast=selectedMonth+'-'+String(dim).padStart(2,'0');
+  var pStart=mFirst,pEnd=mLast;
+  if(cfg.openFrom&&cfg.openFrom>mFirst&&cfg.openFrom<=mLast)pStart=cfg.openFrom;
+  if(cfg.openTo&&cfg.openTo>=mFirst)pEnd=cfg.openTo;
+  if(pEnd<pStart){pStart=mFirst;pEnd=mLast;}
+
+  var gapWarnCount=0;
+  var staffRows=scopeStaff.map(function(n){
+    var leaves=per[n]||[];
+    var gap=maxGapDays(leaves,pStart,pEnd);
+    var warn=gap>7;
+    if(warn&&leaves.length>0)gapWarnCount++;
+    return {name:n,group:groupOf(n),leaves:leaves,gap:gap,warn:warn};
+  });
+
+  var grpTabs=['銷售','外送','後場','管理','全部'];
+  var h='<div class="grp-filter" role="tablist">';
+  grpTabs.forEach(function(g){
+    if(g!=='全部'&&!(gs[g]&&gs[g].length))return;
+    var cnt=(g==='全部')?cfg.staff.length:(gs[g]||[]).length;
+    h+='<button class="grp-chip'+(activeGroup===g?' active':'')+'" data-grp="'+g+'">'+g+'（'+cnt+'）</button>';
+  });
+  h+='</div>';
+
+  h+='<div class="kpi-grid">'
+    +'<div class="kpi"><div class="kpi-label">'+activeGroup+'已填報</div><div class="kpi-val">'+submittedNames.length+' / '+scopeStaff.length+'</div><div class="kpi-sub">尚有 '+missingStaff.length+' 人未填</div></div>'
+    +(isSalesScope
+      ?'<div class="kpi"><div class="kpi-label">銷售滿額天數</div><div class="kpi-val">'+fullDays+' 天</div><div class="kpi-sub">預設上限 '+cfg.maxLeave+' 人</div></div>'
+      :'<div class="kpi"><div class="kpi-label">上限規則</div><div class="kpi-val">無上限</div><div class="kpi-sub">與銷售人員分開計算</div></div>')
+    +'<div class="kpi'+(gapWarnCount>0?' warn':'')+'"><div class="kpi-label">連續未休警示</div><div class="kpi-val">'+gapWarnCount+' 人</div><div class="kpi-sub">已填報且逾 7 天未休</div></div>'
+    +'<div class="kpi"><div class="kpi-label">'+activeGroup+'總休假人次</div><div class="kpi-val">'+totalPersonDays+'</div><div class="kpi-sub">'+(activeGroup==='銷售'?('每週上限 '+cfg.weeklyCap+' 天'):'獨立排假統計')+'</div></div>'
+    +'</div>';
+
+  if(missingStaff.length){
+    h+='<div class="missing-strip"><strong>'+activeGroup+'尚未填報（'+missingStaff.length+'人）：</strong>'
+      +missingStaff.map(function(n){return '<span class="missing-tag">'+esc(n)+'</span>';}).join('')
+      +'</div>';
+  }
+
+  h+='<section class="card">'
+    +'<div class="card-head">'
+    +'<div><div class="card-title">'+activeGroup+'排假檢視</div><div class="card-sub">點選月曆日期可查看當日詳細名單</div></div>'
+    +'<div class="seg">'
+    +'<button class="'+(overviewMode==='calendar'?'active':'')+'" data-ov="calendar">月曆總覽</button>'
+    +'<button class="'+(overviewMode==='daily'?'active':'')+'" data-ov="daily">每日明細</button>'
+    +'<button class="'+(overviewMode==='staff'?'active':'')+'" data-ov="staff">人員統計</button>'
+    +'</div>'
+    +'</div>';
+
+  if(overviewMode==='calendar'){
+    var p=selectedMonth.split('-'),y=+p[0],mo=+p[1];
+    var first=new Date(y,mo-1,1).getDay();
+    h+='<div class="acal">';
+    WD.forEach(function(w,i){h+='<div class="adow'+(i===0?' sun':'')+(i===6?' sat':'')+'">'+w+'</div>';});
+    for(var i=0;i<first;i++)h+='<div class="aday blank"></div>';
+    for(var dd=1;dd<=dim;dd++){
+      var dstr=selectedMonth+'-'+String(dd).padStart(2,'0');
+      var w=new Date(y,mo-1,dd).getDay();
+      var names=(byDay[dstr]||[]).slice().sort();
+      var salesCnt=names.filter(function(n){return groupOf(n)==='銷售';}).length;
+      var cap=capFor(dstr);
+      var isFull=isSalesScope&&salesCnt>=cap;
+      var isCust=isSalesScope&&cachedCaps[dstr]>=1;
+      var cls='aday'+(w===0?' sun':(w===6?' sat':''))+(isFull?' full':(isCust?' custom':''));
+      var cntLabel=isSalesScope?(salesCnt+'/'+cap):(names.length+'人');
+      h+='<div class="'+cls+'" data-day="'+dstr+'">'
+        +'<div class="aday-top"><span class="aday-num">'+dd+'</span><span class="aday-cnt">'+cntLabel+'</span></div>'
+        +'<div class="aday-names">'+names.map(function(n){var gc=GROUP_CLS[groupOf(n)]||'';return '<span class="mini-n '+gc+'">'+esc(n)+'</span>';}).join('')+'</div>'
+        +'</div>';
+    }
+    h+='</div>';
+  }else if(overviewMode==='daily'){
+    var days=Object.keys(byDay).sort();
+    if(!days.length){
+      h+='<div class="center-msg">'+activeGroup+'本月目前還沒有人送出排假</div>';
+    }else{
+      days.forEach(function(dstr){
+        var names=byDay[dstr].slice().sort();
+        var salesCnt=names.filter(function(n){return groupOf(n)==='銷售';}).length;
+        var cap=capFor(dstr);
+        var isFull=isSalesScope&&salesCnt>=cap;
+        var wd=WD[new Date(+dstr.slice(0,4),+dstr.slice(5,7)-1,+dstr.slice(8,10)).getDay()];
+        var badge=isSalesScope
+          ?'<span class="pill '+(isFull?'full':'ok')+'">銷售 '+salesCnt+'/'+cap+(isFull?' 滿':'')+'</span>'
+          :'<span class="pill ok">'+names.length+' 人休</span>';
+        h+='<div class="list-row">'
+          +'<div class="row-left"><span class="row-date">'+fmtShort(dstr)+'（'+wd+'）</span>'+badge+'</div>'
+          +'<div class="name-pills">'+names.map(function(n){
+            var g=groupOf(n);
+            return '<span class="n-pill '+(GROUP_CLS[g]||'')+'">'+esc(n)+(activeGroup==='全部'?' · '+g:'')+'</span>';
+          }).join('')+'</div></div>';
+      });
+    }
+  }else{
+    h+='<div style="margin-bottom:12px"><div class="seg">'
+      +'<button class="'+(staffFilter==='all'?'active':'')+'" data-sf="all">全部（'+staffRows.length+'）</button>'
+      +'<button class="'+(staffFilter==='warn'?'active':'')+'" data-sf="warn">逾 7 天（'+gapWarnCount+'）</button>'
+      +'<button class="'+(staffFilter==='missing'?'active':'')+'" data-sf="missing">未填報（'+missingStaff.length+'）</button>'
+      +'</div></div>';
+    var filtered=staffRows.filter(function(r){
+      if(staffFilter==='warn')return r.warn&&r.leaves.length>0;
+      if(staffFilter==='missing')return r.leaves.length===0;
+      return true;
+    });
+    if(!filtered.length){
+      h+='<div class="center-msg">此篩選條件下無資料</div>';
+    }else{
+      filtered.forEach(function(r){
+        var dsText=r.leaves.length?r.leaves.map(fmtShort).join('、'):'尚未填寫';
+        h+='<div class="list-row">'
+          +'<div class="row-left"><span class="row-date">'+esc(r.name)+'</span>'
+          +(activeGroup==='全部'?'<span class="n-pill '+(GROUP_CLS[r.group]||'')+'">'+r.group+'</span>':'')
+          +'<span class="pill '+(r.leaves.length?'ok':'muted')+'">'+r.leaves.length+' 天</span></div>'
+          +'<div style="flex:1;color:var(--ink-secondary);font-size:13px">'+dsText+'</div>'
+          +(r.leaves.length?'<span class="pill '+(r.warn?'full':'ok')+'">最長 '+r.gap+' 天未休'+(r.warn?' ⚠':'')+'</span>':'')
+          +'</div>';
+      });
+    }
+  }
+  h+='</section>';
+  wrap.innerHTML=h;
+
+  wrap.querySelectorAll('[data-grp]').forEach(function(b){
+    b.onclick=function(){activeGroup=b.getAttribute('data-grp');drawOverviewBody();};
+  });
+  wrap.querySelectorAll('[data-ov]').forEach(function(b){
+    b.onclick=function(){overviewMode=b.getAttribute('data-ov');drawOverviewBody();};
+  });
+  wrap.querySelectorAll('[data-sf]').forEach(function(b){
+    b.onclick=function(){staffFilter=b.getAttribute('data-sf');drawOverviewBody();};
+  });
+  wrap.querySelectorAll('.aday[data-day]').forEach(function(el){
+    el.onclick=function(){
+      var dstr=el.getAttribute('data-day');
+      var names=(byDay[dstr]||[]).slice().sort();
+      var cap=capFor(dstr);
+      var wd=WD[new Date(+dstr.slice(0,4),+dstr.slice(5,7)-1,+dstr.slice(8,10)).getDay()];
+      var body='';
+      var showGrps=activeGroup==='全部'?GROUP_ORDER:[activeGroup];
+      showGrps.forEach(function(g){
+        var gNames=names.filter(function(n){return groupOf(n)===g;});
+        if(activeGroup==='全部'&&!gNames.length&&g!=='銷售')return;
+        var headMeta=(g==='銷售')?('（'+gNames.length+' / '+cap+' 人）'):('（'+gNames.length+' 人 · 無上限）');
+        body+='<div style="margin-bottom:12px"><div style="font-size:13px;font-weight:700;margin-bottom:6px;color:var(--ink)">'+g+'人員 '+headMeta+'</div>'
+          +'<div class="name-pills">'+(gNames.length?gNames.map(function(n){
+            return '<span class="n-pill '+(GROUP_CLS[g]||'')+'">'+esc(n)+'</span>';
+          }).join(''):'<span style="color:var(--ink-muted);font-size:13px">當日無人排休</span>')+'</div></div>';
+      });
+      openModal(fmtShort(dstr)+'（週'+wd+'）休假明細',body,[{label:'關閉',cls:'btn-primary'}]);
+    };
+  });
+}
+
+async function exportExcel(){
+  var btn=document.getElementById('btn-xlsx');
+  if(!btn)return;
+  btn.disabled=true;btn.textContent='匯出中…';
+  try{
+    var r=await fetch('/api/export-xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,month:selectedMonth})});
+    if(r.status!==200){
+      var j=null;try{j=await r.json();}catch(e){}
+      showToast('匯出失敗：'+((j&&j.error)||r.status),'err');
+      btn.disabled=false;btn.textContent='匯出 Excel';
+      return;
+    }
+    var blob=await r.blob();
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='排假-'+selectedMonth+'.xlsx';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+    showToast('已下載 排假-'+selectedMonth+'.xlsx','ok');
+  }catch(e){showToast('匯出失敗，請檢查網路','err');}
+  btn.disabled=false;btn.textContent='匯出 Excel';
+}
+
+/* ==================== TAB 2: DAILY CAPS ==================== */
+async function renderCapsTab(box){
+  box.innerHTML=monthToolbarHtml()
+    +'<section class="card">'
+    +'<div class="card-head"><div><div class="card-title">單日休假人數上限</div><div class="card-sub">選擇套用模式後點擊日期，設定立即生效。橘色代表自訂上限，紅色代表已排人數超過上限。</div></div></div>'
+    +'<div class="brush-bar" id="brush-bar">'
+    +'<button class="brush-btn'+(capBrush==='cycle'?' active':'')+'" data-b="cycle">點擊循環（預設→3→2→1）</button>'
+    +'<button class="brush-btn'+(capBrush===1?' active':'')+'" data-b="1">設為 1 人</button>'
+    +'<button class="brush-btn'+(capBrush===2?' active':'')+'" data-b="2">設為 2 人</button>'
+    +'<button class="brush-btn'+(capBrush===3?' active':'')+'" data-b="3">設為 3 人</button>'
+    +'<button class="brush-btn'+(capBrush==='default'?' active':'')+'" data-b="default">恢復預設（'+cfg.maxLeave+'人）</button>'
+    +'</div>'
+    +'<div id="capcal"><div class="center-msg">讀取中…</div></div>'
+    +'</section>';
+
+  document.getElementById('m-prev').onclick=function(){selectedMonth=addMonth(selectedMonth,-1);renderCapsTab(box);};
+  document.getElementById('m-next').onclick=function(){selectedMonth=addMonth(selectedMonth,1);renderCapsTab(box);};
+  box.querySelectorAll('.brush-btn').forEach(function(b){
+    b.onclick=function(){
+      var val=b.getAttribute('data-b');
+      capBrush=(val==='cycle'||val==='default')?val:parseInt(val,10);
+      box.querySelectorAll('.brush-btn').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active');
+    };
+  });
+
+  try{
+    var res=await Promise.all([
+      api('/api/caps?month='+selectedMonth),
+      api('/api/stats?month='+selectedMonth)
+    ]);
+    cachedCaps=(res[0].body&&res[0].body.caps)||{};
+    cachedStats=res[1].body||{days:{}};
+    drawCapCalendar();
+  }catch(e){
+    document.getElementById('capcal').innerHTML='<div class="center-msg">讀取失敗，請檢查網路</div>';
+  }
+}
+
+function drawCapCalendar(){
+  var calBox=document.getElementById('capcal');
+  if(!calBox)return;
+  var p=selectedMonth.split('-'),y=+p[0],mo=+p[1];
+  var first=new Date(y,mo-1,1).getDay(),dim=lastDayOf(selectedMonth);
+  var h='<div class="ccal">';
+  WD.forEach(function(w,i){h+='<div class="adow'+(i===0?' sun':'')+(i===6?' sat':'')+'">'+w+'</div>';});
+  for(var i=0;i<first;i++)h+='<div class="cday blank"></div>';
+  for(var d=1;d<=dim;d++){
+    var ds=selectedMonth+'-'+String(d).padStart(2,'0');
+    var cv=cachedCaps[ds],custom=cv>=1;
+    var effCap=custom?cv:cfg.maxLeave;
+    var booked=(cachedStats&&cachedStats.days&&cachedStats.days[ds]&&cachedStats.days[ds].count)||0;
+    var over=booked>effCap;
+    h+='<div class="cday'+(over?' over':(custom?' custom':''))+'" data-ds="'+ds+'">'
+      +'<span class="n">'+d+'</span>'
+      +'<span class="cc">'+(custom?('上限 '+cv):('預設 '+cfg.maxLeave))+'</span>'
+      +'<span class="bk">已排 '+booked+'</span>'
+      +'</div>';
+  }
+  h+='</div>';
+  calBox.innerHTML=h;
+
+  calBox.querySelectorAll('.cday[data-ds]').forEach(function(el){
+    el.onclick=async function(){
+      var ds=el.getAttribute('data-ds');
+      var cur=cachedCaps[ds]>=1?cachedCaps[ds]:null;
+      var nxt;
+      if(capBrush==='cycle'){
+        nxt=cur===null?3:(cur===3?2:(cur===2?1:null));
+      }else if(capBrush==='default'){
+        nxt=null;
+      }else{
+        nxt=(cur===capBrush)?null:capBrush;
+      }
+      var payload={};payload[ds]=nxt;
+      var r2=await api('/api/caps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,caps:payload})});
+      if(r2.status===403){
+        token='';sessionStorage.removeItem(TKEY);
+        renderLock(document.getElementById('view'),'密碼錯誤或已失效，請重新登入');
+        return;
+      }
+      if(r2.status!==200||!r2.body||!r2.body.ok){showToast('儲存失敗，請重試','err');return;}
+      if(nxt===null)delete cachedCaps[ds];else cachedCaps[ds]=nxt;
+      drawCapCalendar();
+      showToast(fmtShort(ds)+(nxt===null?' 已恢復預設上限':(' 上限已設為 '+nxt+' 人')),'ok');
+    };
+  });
+}
+
+/* ==================== TAB 3: RULES & STAFF ==================== */
+function renderRulesTab(box){
+  var gs=getGroups();
+  box.innerHTML='<div class="bento-2">'
+    +'<section class="card">'
+    +'<div class="card-head"><div><div class="card-title">銷售人員排假規則</div><div class="card-sub">僅套用於「銷售人員」，外送／後場／管理皆無上限限制</div></div></div>'
+    +'<div class="field"><label>銷售每日休假人數上限 <small>（1–20 人）</small></label>'
+    +'<div class="stepper"><button type="button" class="step-btn" data-step="f_cap:-1">−</button><input type="number" id="f_cap" min="1" max="20" value="'+cfg.maxLeave+'"/><button type="button" class="step-btn" data-step="f_cap:1">+</button></div></div>'
+    +'<div class="field"><label>銷售每週每人休假上限 <small>（1–7 天）</small></label>'
+    +'<div class="stepper"><button type="button" class="step-btn" data-step="f_weekly:-1">−</button><input type="number" id="f_weekly" min="1" max="7" value="'+cfg.weeklyCap+'"/><button type="button" class="step-btn" data-step="f_weekly:1">+</button></div></div>'
+    +'<div class="field"><label>開放選擇起始日 <small>（此日期前顯示「已排完」）</small></label>'
+    +'<div class="date-row"><input type="date" id="f_openfrom" value="'+(cfg.openFrom||'')+'"/><button type="button" class="btn-secondary" id="clr-from">清除</button></div></div>'
+    +'<div class="field"><label>開放選擇結束日 <small>（此日期後顯示「未開放」）</small></label>'
+    +'<div class="date-row"><input type="date" id="f_opento" value="'+(cfg.openTo||'')+'"/><button type="button" class="btn-secondary" id="clr-to">清除</button></div></div>'
+    +'</section>'
+
+    +'<section class="card">'
+    +'<div class="card-head"><div><div class="card-title">分組員工名單</div><div class="card-sub">一人一行，系統會自動分開排假與統計</div></div></div>'
+    +'<div class="field"><label>銷售人員 <small>（受每日及每週上限限制）</small></label><textarea class="grp-ta" id="g_sales">'+esc((gs['銷售']||[]).join('\n'))+'</textarea></div>'
+    +'<div class="field"><label>外送人員 <small>（獨立排假 · 無上限）</small></label><textarea class="grp-ta" id="g_delivery">'+esc((gs['外送']||[]).join('\n'))+'</textarea></div>'
+    +'<div class="field"><label>後場 <small>（獨立排假 · 無上限）</small></label><textarea class="grp-ta" id="g_back" style="min-height:64px!important">'+esc((gs['後場']||[]).join('\n'))+'</textarea></div>'
+    +'<div class="field"><label>管理 <small>（獨立排假 · 無上限）</small></label><textarea class="grp-ta" id="g_mgmt" style="min-height:64px!important">'+esc((gs['管理']||[]).join('\n'))+'</textarea></div>'
+    +'</section>'
+    +'</div>'
+    +'<div class="inline-err" id="rules-err"></div>'
+    +'<div style="display:flex;justify-content:flex-end;margin-top:4px"><button class="btn-primary" id="save-rules" style="width:100%;max-width:260px">儲存規則與分組名單</button></div>';
+
+  box.querySelectorAll('.step-btn').forEach(function(b){
+    b.onclick=function(){
+      var parts=b.getAttribute('data-step').split(':');
+      var inp=document.getElementById(parts[0]);
+      var delta=parseInt(parts[1],10);
+      var mn=parseInt(inp.min,10),mx=parseInt(inp.max,10);
+      var nv=Math.max(mn,Math.min(mx,(parseInt(inp.value,10)||mn)+delta));
+      inp.value=nv;
+    };
+  });
+  document.getElementById('clr-from').onclick=function(){document.getElementById('f_openfrom').value='';};
+  document.getElementById('clr-to').onclick=function(){document.getElementById('f_opento').value='';};
+
+  var parseLines=function(id){return document.getElementById(id).value.split('\n').map(function(s){return s.trim();}).filter(Boolean);};
+
+  document.getElementById('save-rules').onclick=async function(){
+    var m=document.getElementById('rules-err');m.classList.remove('show');
+    var cap=parseInt(document.getElementById('f_cap').value,10);
+    var weekly=parseInt(document.getElementById('f_weekly').value,10);
+    var groups={
+      '銷售':parseLines('g_sales'),
+      '外送':parseLines('g_delivery'),
+      '後場':parseLines('g_back'),
+      '管理':parseLines('g_mgmt')
+    };
+    var totalStaff=groups['銷售'].length+groups['外送'].length+groups['後場'].length+groups['管理'].length;
+    var openfrom=document.getElementById('f_openfrom').value;
+    var opento=document.getElementById('f_opento').value;
+
+    if(!(cap>=1&&cap<=20)){m.textContent='每日人數上限請填 1 至 20';m.classList.add('show');return;}
+    if(!(weekly>=1&&weekly<=7)){m.textContent='每週天數上限請填 1 至 7';m.classList.add('show');return;}
+    if(openfrom&&opento&&opento<openfrom){m.textContent='結束日不能早於起始日';m.classList.add('show');return;}
+    if(!totalStaff){m.textContent='至少需要填入一位員工';m.classList.add('show');return;}
+
+    var btn=document.getElementById('save-rules');btn.disabled=true;btn.textContent='儲存中…';
+    var r=await api('/api/config',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({token:token,maxLeave:cap,weeklyCap:weekly,openFrom:openfrom,openTo:opento,groups:groups})
+    });
+    btn.disabled=false;btn.textContent='儲存規則與分組名單';
+    if(r.status===403){token='';sessionStorage.removeItem(TKEY);renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
+    if(r.status!==200||!r.body||!r.body.ok){m.textContent='儲存失敗：'+((r.body&&r.body.error)||('HTTP '+r.status));m.classList.add('show');return;}
+    cfg=r.body;
+    showToast('已儲存規則與分組名單','ok');
+  };
+}
+
+/* ==================== TAB 4: SECURITY & MAINTENANCE ==================== */
+function renderSecurityTab(box){
+  var pinSetMap={};(cfg.pinSet||[]).forEach(function(n){pinSetMap[n]=1;});
+  var pinRows=cfg.staff.map(function(n){
+    var isSet=!!pinSetMap[n];
+    return '<div class="list-row">'
+      +'<div class="row-left"><span class="row-date">'+esc(n)+'</span>'
+      +'<span class="pill '+(isSet?'ok':'muted')+'">'+(isSet?'已設定密碼':'未設定')+'</span></div>'
+      +(isSet?'<button class="btn-danger-ghost" data-reset="'+esc(n)+'">重設密碼</button>':'')
+      +'</div>';
+  }).join('');
+
+  box.innerHTML='<div class="bento-2">'
+    +'<section class="card">'
+    +'<div class="card-head"><div><div class="card-title">個人 4 位數密碼管理</div><div class="card-sub">員工忘記密碼時可於此重設，對方下次進入可重新設定</div></div></div>'
+    +'<div id="pin-list-wrap">'+(pinRows||'<div class="center-msg">尚無員工名單</div>')+'</div>'
+    +'</section>'
+
+    +'<div>'
+    +'<section class="card">'
+    +'<div class="card-head"><div><div class="card-title">變更管理員密碼</div><div class="card-sub">更新後需使用新密碼登入後台</div></div></div>'
+    +'<div class="field"><label>新管理密碼 <small>（至少 4 碼）</small></label><input type="password" id="f_newpw" inputmode="numeric" placeholder="輸入新密碼"/></div>'
+    +'<div class="inline-err" id="pw-err"></div>'
+    +'<button class="btn-primary" id="save-pw" style="width:100%">更新管理密碼</button>'
+    +'</section>'
+
+    +'<section class="card danger-card">'
+    +'<div class="card-head"><div><div class="card-title">危險區：清空月份排假</div><div class="card-sub">僅刪除該月所有人的排假紀錄，個人密碼不受影響。此操作無法復原。</div></div></div>'
+    +'<div class="field"><label>選擇要清空的月份</label><input type="month" id="f_clearmonth" value="'+selectedMonth+'"/></div>'
+    +'<button class="btn-danger" id="btn-clear" style="width:100%">清空該月排假資料</button>'
+    +'</section>'
+    +'</div></div>';
+
+  box.querySelectorAll('[data-reset]').forEach(function(btn){
+    btn.onclick=function(){
+      var name=btn.getAttribute('data-reset');
+      openModal('重設個人密碼','確定要清除「<strong>'+esc(name)+'</strong>」的 4 位數密碼嗎？對方下次點選姓名時將可重新設定。',[
+        {label:'取消',cls:'btn-secondary'},
+        {label:'確定重設',cls:'btn-danger',onClick:async function(){
+          var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,resetPin:name})});
+          if(r.status===200&&r.body){cfg=r.body;renderSecurityTab(box);showToast('已重設 '+name+' 的密碼','ok');}
+          else{showToast('重設失敗，請重試','err');}
+        }}
+      ]);
+    };
+  });
+
+  document.getElementById('save-pw').onclick=async function(){
+    var m=document.getElementById('pw-err');m.classList.remove('show');
+    var npw=document.getElementById('f_newpw').value;
+    if(npw.length<4){m.textContent='新密碼至少需要 4 碼';m.classList.add('show');return;}
+    var btn=this;btn.disabled=true;btn.textContent='更新中…';
+    var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,newToken:npw})});
+    btn.disabled=false;btn.textContent='更新管理密碼';
+    if(r.status===403){token='';sessionStorage.removeItem(TKEY);renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
+    if(r.status!==200||!r.body||!r.body.ok){m.textContent='更新失敗，請重試';m.classList.add('show');return;}
+    token=npw;sessionStorage.setItem(TKEY,token);cfg=r.body;
+    document.getElementById('f_newpw').value='';
+    showToast('管理密碼已更新','ok');
+  };
+
+  document.getElementById('btn-clear').onclick=function(){
+    var m=document.getElementById('f_clearmonth').value;
+    if(!/^\d{4}-\d{2}$/.test(m)){showToast('月份格式錯誤','err');return;}
+    openModal('清空 '+m+' 排假資料','此動作會永久刪除 <strong>'+esc(m)+'</strong> 所有員工的排假紀錄，且<strong>無法復原</strong>。確定要繼續嗎？',[
+      {label:'取消',cls:'btn-secondary'},
+      {label:'確認清空',cls:'btn-danger',onClick:async function(){
+        var r=await api('/api/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,month:m})});
+        if(r.status===200&&r.body&&r.body.ok){showToast('已清空 '+m+'，共刪除 '+r.body.deleted+' 筆資料','ok');}
+        else if(r.status===403){token='';sessionStorage.removeItem(TKEY);renderLock(document.getElementById('view'),'密碼已失效，請重新登入');}
+        else{showToast('清空失敗，請檢查網路','err');}
+      }}
+    ]);
   };
 }
 

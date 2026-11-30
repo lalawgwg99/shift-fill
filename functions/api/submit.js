@@ -1,4 +1,4 @@
-import { ensureSchema, getConfig } from './config.js';
+import { ensureSchema, getConfig, isUnlimited } from './config.js';
 import { checkPin } from './pin.js';
 import { readCaps } from './caps.js';
 
@@ -69,18 +69,21 @@ export async function onRequestPost({ request, env }) {
       for (const d of ds) { const w = weekKey(d); weeklyCount[w] = (weeklyCount[w] || 0) + 1; }
     }
   }
-  const exemptSelf = cfg.exempt.includes(name);
-  const passedDaily = exemptSelf ? dates : dates.filter(d => (counts[d] || 0) < capFor(d));
-  const rejected = exemptSelf ? [] : dates.filter(d => (counts[d] || 0) >= capFor(d));
+  const unlimitedSelf = isUnlimited(cfg, name);
+  const passedDaily = unlimitedSelf ? dates : dates.filter(d => (counts[d] || 0) < capFor(d));
+  const rejected = unlimitedSelf ? [] : dates.filter(d => (counts[d] || 0) >= capFor(d));
 
-  // 每人每週最多 weeklyCap 天：同一週超過的部分退回（留日期較早的）
-  // weeklyCount 已含隔壁月份同週的舊資料，避免跨月分兩次送來洗上限
+  // 外送、後場、管理人員沒有每日上限與每週上限限制；銷售人員每人每週最多 weeklyCap 天
   const accepted = [], rejectedWeekly = [];
-  for (const d of passedDaily) {
-    const w = weekKey(d);
-    weeklyCount[w] = weeklyCount[w] || 0;
-    if (weeklyCount[w] < cfg.weeklyCap) { weeklyCount[w]++; accepted.push(d); }
-    else rejectedWeekly.push(d);
+  if (unlimitedSelf) {
+    accepted.push(...passedDaily);
+  } else {
+    for (const d of passedDaily) {
+      const w = weekKey(d);
+      weeklyCount[w] = weeklyCount[w] || 0;
+      if (weeklyCount[w] < cfg.weeklyCap) { weeklyCount[w]++; accepted.push(d); }
+      else rejectedWeekly.push(d);
+    }
   }
 
   await env.DB.prepare(
