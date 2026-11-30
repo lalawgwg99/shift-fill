@@ -119,6 +119,36 @@ body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 .card-title{font-size:16px;font-weight:700;color:var(--ink)}
 .card-sub{font-size:13px;color:var(--ink-muted);margin-top:2px}
 
+/* Quick Resume Card */
+.resume-card{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:#0F172A;color:#fff;
+  border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:12px;
+  box-shadow:0 6px 18px rgba(15,23,42,.16);
+  cursor:pointer;border:none;width:100%;text-align:left;
+  transition:transform .14s var(--ease),background-color .16s var(--ease);
+}
+.resume-card:active{transform:scale(.98)}
+.resume-left{display:flex;align-items:center;gap:11px;min-width:0}
+.resume-av{
+  width:40px;height:40px;border-radius:11px;flex:none;
+  background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:700;
+}
+.resume-title{font-size:15px;font-weight:700;line-height:1.25}
+.resume-sub{font-size:12px;color:#CBD5E1;margin-top:2px}
+.resume-go{
+  padding:7px 12px;border-radius:9px;background:var(--primary);color:#fff;
+  font-size:13px;font-weight:700;white-space:nowrap;flex:none;
+}
+
+/* Week full soft cue */
+.day.wk-full:not(.me):not(.full):not(.closed){
+  opacity:.55;
+}
+.day.wk-full:not(.me):not(.full):not(.closed) .c{color:var(--ink-muted)}
+
 /* Rules Banner (High-visibility top callout) */
 .notice-card{
   background:linear-gradient(135deg,#ECFDF5 0%,#F0FDFA 100%);
@@ -596,6 +626,10 @@ function calcMaxGap(){
 }
 
 function shiftMonth(k){
+  if(me&&!done&&isDirty()){
+    showToast('尚有未儲存的變更，請先按「儲存變更」或「還原」','err');
+    return;
+  }
   var p=month.split('-'),y=+p[0],m=+p[1]+k;
   if(m<1){m=12;y--;}if(m>12){m=1;y++;}
   month=y+'-'+String(m).padStart(2,'0');
@@ -618,7 +652,16 @@ async function api(p,opt){
   }
   return r.json();
 }
-function savedPin(n){return sessionStorage.getItem('shift_pin_'+n)||'';}
+function savedPin(n){return localStorage.getItem('shift_pin_'+n)||sessionStorage.getItem('shift_pin_'+n)||'';}
+function savePinLocal(n,p){
+  try{localStorage.setItem('shift_pin_'+n,p);localStorage.setItem('shift_last_user',n);}catch(e){}
+  sessionStorage.setItem('shift_pin_'+n,p);
+}
+function clearPinLocal(n){
+  try{localStorage.removeItem('shift_pin_'+n);}catch(e){}
+  sessionStorage.removeItem('shift_pin_'+n);
+}
+function lastUser(){try{return localStorage.getItem('shift_last_user')||'';}catch(e){return '';}}
 
 async function fetchConfig(){
   try{
@@ -725,7 +768,20 @@ function renderNames(v){
     '後場':{label:'後場',dot:'back',rule:'獨立排假 · 無上限限制'},
     '管理':{label:'管理',dot:'mgmt',rule:'獨立排假 · 無上限限制'}
   };
-  var h='<section class="notice-card">'
+  var lu=lastUser();
+  var h='';
+  if(lu&&STAFF.indexOf(lu)>=0&&savedPin(lu)){
+    var luCnt=counts[lu]||0;
+    h+='<button class="resume-card" id="quick-resume">'
+      +'<div class="resume-left">'
+      +'<div class="resume-av">'+esc(lu.slice(-1))+'</div>'
+      +'<div><div class="resume-title">以「'+esc(lu)+'」快速進入</div>'
+      +'<div class="resume-sub">'+esc(groupOf(lu))+'組 · '+(luCnt>0?('本月已排 '+luCnt+' 天'):'本月尚未排假')+'</div></div>'
+      +'</div>'
+      +'<span class="resume-go">直接排假 →</span>'
+      +'</button>';
+  }
+  h+='<section class="notice-card">'
     +'<div class="notice-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>本月排假說明</span></div>'
     +'<div class="rules-grid">'
     +'<div class="rule-item full-span"><span class="rule-label">開放填寫區間</span><span class="rule-val">'+rangeTxt+'</span></div>'
@@ -754,6 +810,8 @@ function renderNames(v){
   });
   h+='</section>';
   v.innerHTML=h;
+  var qr=document.getElementById('quick-resume');
+  if(qr)qr.onclick=function(){pickName(lu);};
   v.querySelectorAll('.staff-btn').forEach(function(b){
     b.onclick=function(){pickName(b.getAttribute('data-n'));};
   });
@@ -775,7 +833,7 @@ async function pickName(n){
       var v=await api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,pin:sp})});
       if(v&&v.ok){await fetchMine();render();fetchStats();return;}
     }catch(e){}
-    sessionStorage.removeItem('shift_pin_'+n);
+    clearPinLocal(n);
   }
   renderPin(n,hasPin);
 }
@@ -817,7 +875,7 @@ function renderPin(n,hasPin,msg){
     try{
       var r=await api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hasPin?{name:n,pin:p}:{name:n,newPin:p})});
       if(r&&r.ok){
-        sessionStorage.setItem('shift_pin_'+n,p);
+        savePinLocal(n,p);
         await fetchMine();
         render();
         fetchStats();
@@ -937,7 +995,8 @@ function renderCal(){
     if(isFull(ds)){
       return '<div class="day full'+wc+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">已滿</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
     }
-    return '<div class="day'+wc+lc+tight+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">'+c+'/'+cap+'</span><span class="bar-mini"><i style="width:'+pct+'%"></i></span></div>';
+    var wkFull=(!unlimited&&weekCount(ds)>=WEEKLY)?' wk-full':'';
+    return '<div class="day'+wc+lc+tight+wkFull+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">'+c+'/'+cap+'</span><span class="bar-mini"><i style="width:'+pct+'%"></i></span></div>';
   }
 
   for(var d=1;d<=dim;d++)h+=cell(month+'-'+String(d).padStart(2,'0'),d);
@@ -972,7 +1031,10 @@ function renderCal(){
 
   v.innerHTML=h;
 
-  document.getElementById('switchuser').onclick=function(){me=null;done=false;render();};
+  document.getElementById('switchuser').onclick=function(){
+    if(isDirty()){showToast('尚有未儲存的變更，請先「儲存變更」或按「還原」','err');return;}
+    me=null;done=false;render();
+  };
   document.getElementById('mode-pick').onclick=function(){inspectMode=false;renderCal();};
   document.getElementById('mode-view').onclick=function(){inspectMode=true;renderCal();};
 
@@ -993,8 +1055,7 @@ function renderCal(){
         mine.delete(ds);
       }else{
         if(!unlimited&&weekCount(ds)>=WEEKLY){
-          var e=document.getElementById('err');
-          if(e){e.textContent='本週已達 '+WEEKLY+' 天上限，請改選其他週。';e.classList.add('show');}
+          showToast('這週已選滿 '+WEEKLY+' 天，先取消這週一天就能改選','err');
           return;
         }
         mine.add(ds);
@@ -1020,8 +1081,20 @@ function renderDone(v){
   }else{
     h+='<span class="picked-empty">本月目前未安排休假</span>';
   }
-  h+='</div></div></section>';
+  h+='</div>'
+    +(arr.length?'<button class="btn-ghost" id="copy-mine" style="margin-top:8px">複製我的休假日期</button>':'')
+    +'</div></section>';
   v.innerHTML=h;
+  var cp=document.getElementById('copy-mine');
+  if(cp)cp.onclick=function(){
+    var txt=me+' '+ml()+' 休假（共 '+arr.length+' 天）：'+arr.map(function(ds){
+      var dt=new Date(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10));
+      return fmtShort(ds)+'('+WD[dt.getDay()]+')';
+    }).join('、');
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){showToast('已複製休假日期，可直接貼到記事本或 LINE','ok');});
+    }else{showToast(txt);}
+  };
 }
 
 async function submit(){
@@ -1068,7 +1141,7 @@ async function submit(){
         updateStickyBar();
         return;
       }
-      sessionStorage.removeItem('shift_pin_'+me);
+      clearPinLocal(me);
       if(code==='pin_required'){renderPin(me,false,'請先設定 4 位數密碼');return;}
       renderPin(me,true,'密碼不正確或已失效，請重新輸入');
       return;

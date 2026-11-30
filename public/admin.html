@@ -465,7 +465,9 @@ textarea{min-height:176px;line-height:1.7;resize:vertical}
 
 <script>
 var TKEY='shift_admin_token';
-var token=sessionStorage.getItem(TKEY)||'';
+function getSavedToken(){try{return localStorage.getItem(TKEY)||sessionStorage.getItem(TKEY)||'';}catch(e){return sessionStorage.getItem(TKEY)||'';}}
+function setSavedToken(t){try{if(t)localStorage.setItem(TKEY,t);else localStorage.removeItem(TKEY);}catch(e){}try{if(t)sessionStorage.setItem(TKEY,t);else sessionStorage.removeItem(TKEY);}catch(e){}}
+var token=getSavedToken();
 var cfg=null;
 var activeTab='overview';
 var overviewMode='calendar';
@@ -565,7 +567,7 @@ async function boot(){
   if(token&&cfg.hasAdminToken){
     var vr=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token})});
     if(vr.status===200&&vr.body){cfg=vr.body;}
-    else{token='';sessionStorage.removeItem(TKEY);}
+    else{token='';setSavedToken('');}
   }
   render();
 }
@@ -578,7 +580,7 @@ function updateTopActions(){
   }
   box.innerHTML=h;
   var lo=document.getElementById('btn-logout');
-  if(lo)lo.onclick=function(){token='';sessionStorage.removeItem(TKEY);render();showToast('已登出管理後台');};
+  if(lo)lo.onclick=function(){token='';setSavedToken('');render();showToast('已登出管理後台');};
 }
 
 function render(){
@@ -605,7 +607,7 @@ function renderSetup(v){
     m.classList.remove('show');
     var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({newToken:a})});
     if(r.status===200&&r.body&&r.body.ok){
-      token=a;sessionStorage.setItem(TKEY,token);cfg=r.body;
+      token=a;setSavedToken(token);cfg=r.body;
       showToast('管理密碼設定完成','ok');render();
     }else{m.textContent='設定失敗，請再試一次';m.classList.add('show');}
   };
@@ -624,7 +626,7 @@ function renderLock(v,err){
     var btn=document.getElementById('ok');btn.disabled=true;btn.textContent='驗證中…';
     var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:pw})});
     if(r.status===200&&r.body){
-      token=pw;sessionStorage.setItem(TKEY,token);cfg=r.body;
+      token=pw;setSavedToken(token);cfg=r.body;
       showToast('已登入管理後台','ok');render();
     }else{
       renderLock(document.getElementById('view'),'密碼錯誤，請重新輸入');
@@ -773,8 +775,12 @@ function drawOverviewBody(){
     +'</div>';
 
   if(missingStaff.length){
-    h+='<div class="missing-strip"><strong>'+activeGroup+'尚未填報（'+missingStaff.length+'人）：</strong>'
+    h+='<div class="missing-strip" style="justify-content:space-between">'
+      +'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">'
+      +'<strong>'+activeGroup+'尚未填報（'+missingStaff.length+'人）：</strong>'
       +missingStaff.map(function(n){return '<span class="missing-tag">'+esc(n)+'</span>';}).join('')
+      +'</div>'
+      +'<button class="btn-secondary" id="copy-nudge" style="padding:5px 10px;font-size:12px;border-color:var(--amber-border);color:#92400E">複製催填訊息</button>'
       +'</div>';
   }
 
@@ -864,6 +870,14 @@ function drawOverviewBody(){
   wrap.querySelectorAll('[data-grp]').forEach(function(b){
     b.onclick=function(){activeGroup=b.getAttribute('data-grp');drawOverviewBody();};
   });
+  var nudgeBtn=document.getElementById('copy-nudge');
+  if(nudgeBtn)nudgeBtn.onclick=function(){
+    var url=location.origin+'/';
+    var txt='【'+fmtMonth(selectedMonth)+' 排假提醒】'+activeGroup+'尚有 '+missingStaff.length+' 位尚未填寫：'+missingStaff.join('、')+'，請記得點連結填假喔！\n'+url;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){showToast('已複製催填訊息，可直接貼到 LINE 群組','ok');});
+    }else{showToast(txt);}
+  };
   wrap.querySelectorAll('[data-ov]').forEach(function(b){
     b.onclick=function(){overviewMode=b.getAttribute('data-ov');drawOverviewBody();};
   });
@@ -992,7 +1006,7 @@ function drawCapCalendar(){
       var payload={};payload[ds]=nxt;
       var r2=await api('/api/caps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,caps:payload})});
       if(r2.status===403){
-        token='';sessionStorage.removeItem(TKEY);
+        token='';setSavedToken('');
         renderLock(document.getElementById('view'),'密碼錯誤或已失效，請重新登入');
         return;
       }
@@ -1071,7 +1085,7 @@ function renderRulesTab(box){
       body:JSON.stringify({token:token,maxLeave:cap,weeklyCap:weekly,openFrom:openfrom,openTo:opento,groups:groups})
     });
     btn.disabled=false;btn.textContent='儲存規則與分組名單';
-    if(r.status===403){token='';sessionStorage.removeItem(TKEY);renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
+    if(r.status===403){token='';setSavedToken('');renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
     if(r.status!==200||!r.body||!r.body.ok){m.textContent='儲存失敗：'+((r.body&&r.body.error)||('HTTP '+r.status));m.classList.add('show');return;}
     cfg=r.body;
     showToast('已儲存規則與分組名單','ok');
@@ -1132,9 +1146,9 @@ function renderSecurityTab(box){
     var btn=this;btn.disabled=true;btn.textContent='更新中…';
     var r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,newToken:npw})});
     btn.disabled=false;btn.textContent='更新管理密碼';
-    if(r.status===403){token='';sessionStorage.removeItem(TKEY);renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
+    if(r.status===403){token='';setSavedToken('');renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
     if(r.status!==200||!r.body||!r.body.ok){m.textContent='更新失敗，請重試';m.classList.add('show');return;}
-    token=npw;sessionStorage.setItem(TKEY,token);cfg=r.body;
+    token=npw;setSavedToken(token);cfg=r.body;
     document.getElementById('f_newpw').value='';
     showToast('管理密碼已更新','ok');
   };
@@ -1147,7 +1161,7 @@ function renderSecurityTab(box){
       {label:'確認清空',cls:'btn-danger',onClick:async function(){
         var r=await api('/api/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,month:m})});
         if(r.status===200&&r.body&&r.body.ok){showToast('已清空 '+m+'，共刪除 '+r.body.deleted+' 筆資料','ok');}
-        else if(r.status===403){token='';sessionStorage.removeItem(TKEY);renderLock(document.getElementById('view'),'密碼已失效，請重新登入');}
+        else if(r.status===403){token='';setSavedToken('');renderLock(document.getElementById('view'),'密碼已失效，請重新登入');}
         else{showToast('清空失敗，請檢查網路','err');}
       }}
     ]);
