@@ -475,6 +475,8 @@ var activeGroup='銷售';
 var staffFilter='all';
 var selectedMonth='';
 var capBrush='cycle';
+var capEdit=false;
+var cachedWishes=[];
 var cachedExport=null;
 var cachedCaps={};
 var cachedStats=null;
@@ -692,7 +694,8 @@ async function renderOverview(box){
   try{
     var res=await Promise.all([
       api('/api/export?month='+selectedMonth),
-      api('/api/caps?month='+selectedMonth)
+      api('/api/caps?month='+selectedMonth),
+      api('/api/wish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',token:token,month:selectedMonth})}).catch(function(){return {body:{wishes:[]}};})
     ]);
     if(res[0].status!==200||!res[0].body){
       document.getElementById('ov-body').innerHTML='<div class="center-msg">讀取失敗，請稍後重試</div>';
@@ -700,6 +703,7 @@ async function renderOverview(box){
     }
     cachedExport=res[0].body;
     cachedCaps=(res[1].body&&res[1].body.caps)||{};
+    cachedWishes=(res[2]&&res[2].body&&res[2].body.wishes)||[];
     drawOverviewBody();
   }catch(e){
     document.getElementById('ov-body').innerHTML='<div class="center-msg">連線失敗，請檢查網路</div>';
@@ -781,6 +785,18 @@ function drawOverviewBody(){
       +missingStaff.map(function(n){return '<span class="missing-tag">'+esc(n)+'</span>';}).join('')
       +'</div>'
       +'<button class="btn-secondary" id="copy-nudge" style="padding:5px 10px;font-size:12px;border-color:var(--amber-border);color:#92400E">複製催填訊息</button>'
+      +'</div>';
+  }
+
+  var wishInScope=cachedWishes.filter(function(w){return inScope(w.name);});
+  if(wishInScope.length){
+    var wishByDay={};
+    wishInScope.forEach(function(w){(wishByDay[w.date]=wishByDay[w.date]||[]).push(w.name);});
+    h+='<div class="missing-strip" style="display:block">'
+      +'<strong>滿日想排（不保證，排班參考）：</strong>'
+      +Object.keys(wishByDay).sort().map(function(ds){
+          return '<div style="margin-top:4px">'+fmtShort(ds)+'：'+wishByDay[ds].map(function(n){return '<span class="missing-tag">'+esc(n)+'</span>';}).join(' ')+'</div>';
+        }).join('')
       +'</div>';
   }
 
@@ -933,8 +949,9 @@ async function exportExcel(){
 async function renderCapsTab(box){
   box.innerHTML=monthToolbarHtml()
     +'<section class="card">'
-    +'<div class="card-head"><div><div class="card-title">單日休假人數上限</div><div class="card-sub">選擇套用模式後點擊日期，設定立即生效。橘色代表自訂上限，紅色代表已排人數超過上限。</div></div></div>'
-    +'<div class="brush-bar" id="brush-bar">'
+    +'<div class="card-head"><div><div class="card-title">單日休假人數上限</div><div class="card-sub">'+(capEdit?'調整中：選擇套用模式後點擊日期，設定立即生效。':'目前鎖定（防誤觸）。要改先按右邊「調整」。')+'橘色代表自訂上限，紅色代表已排人數超過上限。</div></div>'
+    +'<button class="btn-secondary" id="cap-edit-toggle" style="min-height:44px">'+(capEdit?'完成調整':'調整')+'</button></div>'
+    +'<div class="brush-bar" id="brush-bar"'+(capEdit?'':' style="display:none"')+'>'
     +'<button class="brush-btn'+(capBrush==='cycle'?' active':'')+'" data-b="cycle">點擊循環（預設→3→2→1）</button>'
     +'<button class="brush-btn'+(capBrush===1?' active':'')+'" data-b="1">設為 1 人</button>'
     +'<button class="brush-btn'+(capBrush===2?' active':'')+'" data-b="2">設為 2 人</button>'
@@ -946,6 +963,7 @@ async function renderCapsTab(box){
 
   document.getElementById('m-prev').onclick=function(){selectedMonth=addMonth(selectedMonth,-1);renderCapsTab(box);};
   document.getElementById('m-next').onclick=function(){selectedMonth=addMonth(selectedMonth,1);renderCapsTab(box);};
+  document.getElementById('cap-edit-toggle').onclick=function(){capEdit=!capEdit;renderCapsTab(box);};
   box.querySelectorAll('.brush-btn').forEach(function(b){
     b.onclick=function(){
       var val=b.getAttribute('data-b');
@@ -993,6 +1011,7 @@ function drawCapCalendar(){
 
   calBox.querySelectorAll('.cday[data-ds]').forEach(function(el){
     el.onclick=async function(){
+      if(!capEdit){showToast('目前鎖定，要改上限先按上方「調整」');return;}
       var ds=el.getAttribute('data-ds');
       var cur=cachedCaps[ds]>=1?cachedCaps[ds]:null;
       var nxt;
@@ -1003,6 +1022,9 @@ function drawCapCalendar(){
       }else{
         nxt=(cur===capBrush)?null:capBrush;
       }
+      var bookedNow=(cachedStats&&cachedStats.days&&cachedStats.days[ds]&&cachedStats.days[ds].count)||0;
+      var effNext=nxt===null?cfg.maxLeave:nxt;
+      if(effNext<bookedNow&&!confirm(fmtShort(ds)+' 已有 '+bookedNow+' 人選休，改成限 '+effNext+' 人不會自動移除已選的人，確定嗎？'))return;
       var payload={};payload[ds]=nxt;
       var r2=await api('/api/caps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,caps:payload})});
       if(r2.status===403){

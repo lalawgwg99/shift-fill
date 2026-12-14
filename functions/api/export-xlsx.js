@@ -158,6 +158,14 @@ export async function onRequestPost({ request, env }) {
 
   const cfg = await getConfig(env);
   const rows = await env.DB.prepare('SELECT name, leave_dates FROM submissions WHERE month = ?').bind(month).all();
+  const wishPer = {}, wishDay = {};
+  try {
+    const wr = await env.DB.prepare('SELECT name, date FROM wishes WHERE month = ?').bind(month).all();
+    for (const w of (wr.results || [])) {
+      (wishPer[w.name] = wishPer[w.name] || []).push(w.date);
+      (wishDay[w.date] = wishDay[w.date] || []).push(w.name);
+    }
+  } catch {}
   const per = {};
   for (const s of (rows.results || [])) {
     let lv = [];
@@ -175,11 +183,11 @@ export async function onRequestPost({ request, env }) {
   const md = ds => parseInt(ds.slice(5, 7), 10) + '/' + parseInt(ds.slice(8, 10), 10);
 
   // 表1：每人明細
-  const s1 = [['姓名', '休假日期', '共幾天', '最長未休(天)']];
+  const s1 = [['姓名', '休假日期', '共幾天', '最長未休(天)', '滿日想排(不保證)']];
   for (const n of cfg.staff) {
     const lv = per[n] || [];
     const inP = lv.filter(d => d >= pStart && d <= pEnd);
-    s1.push([n, inP.map(md).join('、'), inP.length, gapDays(lv, pStart, pEnd)]);
+    s1.push([n, inP.map(md).join('、'), inP.length, gapDays(lv, pStart, pEnd), (wishPer[n] || []).sort().map(md).join('、')]);
   }
 
   // 表2：每日統計（含跨月尾巴）；人數上限取單日自訂，否則用預設
@@ -194,9 +202,9 @@ export async function onRequestPost({ request, env }) {
     const cnt = names.filter(n => !cfg.exempt.includes(n)).length;
     const cap = capFor(ds);
     const dt = new Date(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10));
-    return [md(ds), '週' + WD[dt.getDay()], cnt + '/' + cap, cnt >= cap ? '滿' : '', names.join('、')];
+    return [md(ds), '週' + WD[dt.getDay()], cnt + '/' + cap, cnt >= cap ? '滿' : '', names.join('、'), (wishDay[ds] || []).join('、')];
   };
-  const s2 = [['日期', '星期', '休假人數', '額滿', '休假名單']];
+  const s2 = [['日期', '星期', '休假人數', '額滿', '休假名單', '想排但滿了(不保證)']];
   for (let d = 1; d <= last; d++) s2.push(dayRow(month + '-' + String(d).padStart(2, '0')));
   if (pEnd > mLast) {
     const cur = new Date(+mLast.slice(0, 4), +mLast.slice(5, 7) - 1, +mLast.slice(8, 10));

@@ -468,6 +468,16 @@ body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
   background:var(--surface-subtle);border:1px solid var(--border);color:var(--ink);
 }
 .sheet-pill.exempt{background:var(--amber-soft);border-color:var(--amber-border);color:#92400E}
+.sheet-sec{font-size:14px;font-weight:700;margin:14px 0 6px}
+.sheet-sec small{font-weight:600;color:var(--ink-muted)}
+.sheet-list{margin:0 0 4px}
+.wish-btn{width:100%;min-height:48px;margin:14px 0 4px;border:1px solid var(--border,#CBD5E1);border-radius:12px;background:transparent;font-size:15px;font-weight:700;cursor:pointer}
+.wish-btn.on{background:var(--amber-soft);border-color:var(--amber-border);color:#92400E}
+.wish-btn:disabled{opacity:.55;cursor:default}
+.wish-note{font-size:13px;color:var(--ink-muted);text-align:center;margin-top:6px}
+.pin-forgot{font-size:14px;color:var(--ink-muted);text-align:center;margin-top:14px;line-height:1.6}
+.day .wish-dot{position:absolute;top:3px;right:5px;font-size:11px;color:#B45309;line-height:1}
+.day{position:relative}
 
 /* Toast */
 .toast{
@@ -533,7 +543,8 @@ body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
   <div class="sheet-handle"></div>
   <div class="sheet-title" id="namespop-title"></div>
   <div class="sheet-sub" id="namespop-sub"></div>
-  <div class="sheet-list" id="namespop-list"></div>
+  <div id="namespop-list"></div>
+  <div id="namespop-wish"></div>
   <button class="btn-ghost" id="namespop-close">關閉</button>
 </div>
 
@@ -583,7 +594,7 @@ function groupOf(name){
 function isUnlimited(name){return groupOf(name)!=='銷售'||EXEMPT.indexOf(name)>=0;}
 
 function nextMonth(){var d=new Date();d.setMonth(d.getMonth()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
-var month=nextMonth(), me=null, mine=new Set(), serverMine=new Set(), stats={days:{},caps:{},maxLeave:4}, done=false, poll=null, inspectMode=false;
+var month=nextMonth(), me=null, mine=new Set(), serverMine=new Set(), myWishes=new Set(), stats={days:{},caps:{},maxLeave:4}, done=false, poll=null, inspectMode=false;
 var toastTimer=null;
 
 function showToast(msg,type){
@@ -633,7 +644,7 @@ function shiftMonth(k){
   var p=month.split('-'),y=+p[0],m=+p[1]+k;
   if(m<1){m=12;y--;}if(m>12){m=1;y++;}
   month=y+'-'+String(m).padStart(2,'0');
-  mine=new Set();serverMine=new Set();done=false;inspectMode=false;
+  mine=new Set();serverMine=new Set();myWishes=new Set();done=false;inspectMode=false;
   if(me){
     fetchMine().then(function(){render();fetchStats();});
   }else{
@@ -685,8 +696,9 @@ async function fetchMine(){
     var r=await api('/api/mine?name='+encodeURIComponent(me)+'&month='+month+'&pin='+encodeURIComponent(savedPin(me)));
     serverMine=new Set(r.leave||[]);
     mine=new Set(serverMine);
+    myWishes=new Set(r.wishes||[]);
   }catch(e){
-    serverMine=new Set();mine=new Set();
+    serverMine=new Set();mine=new Set();myWishes=new Set();
   }
 }
 
@@ -850,7 +862,7 @@ function renderPin(n,hasPin,msg){
   v.innerHTML='<section class="card pin-card">'
     +'<div class="pin-avatar">'+esc(n.slice(-1))+'</div>'
     +'<div class="pin-title">'+esc(n)+'，'+(hasPin?'請輸入密碼':'首次使用請設定密碼')+'</div>'
-    +'<div class="pin-desc">'+(hasPin?'輸入你的 4 位數個人密碼以繼續':'設定一組 4 位數字密碼，防止他人誤點')+'</div>'
+    +'<div class="pin-desc">'+(hasPin?'輸入你的 4 位數個人密碼以繼續':'設 4 個好記的數字（像手機末 4 碼），防止他人誤點')+'</div>'
     +'<div class="pin-boxes" id="pinboxes">'
     +'<input type="password" class="pin-box" inputmode="numeric" maxlength="1" aria-label="第1碼"/>'
     +'<input type="password" class="pin-box" inputmode="numeric" maxlength="1" aria-label="第2碼"/>'
@@ -860,7 +872,9 @@ function renderPin(n,hasPin,msg){
     +'<div class="inline-alert err'+(msg?' show':'')+'" id="msg">'+esc(msg||'')+'</div>'
     +'<div class="pin-actions">'
     +'<button class="btn-primary" id="pinok">'+(hasPin?'確認登入':'設定並繼續')+'</button>'
-    +'</div></section>';
+    +'</div>'
+    +(hasPin?'<div class="pin-forgot">忘記密碼？沒關係，跟主管說一聲就能重設，<br>原本選的日子不會不見。</div>':'')
+    +'</section>';
 
   var inputs=[...document.querySelectorAll('.pin-box')];
   var getPin=function(){return inputs.map(function(i){return i.value.trim();}).join('');};
@@ -914,20 +928,59 @@ function renderPin(n,hasPin,msg){
   setTimeout(function(){inputs[0].focus();},80);
 }
 
+function staffOrder(a,b){var ia=STAFF.indexOf(a),ib=STAFF.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib);}
 function showNames(ds){
   var myGrp=groupOf(me);
   var unlimited=isUnlimited(me);
-  var s=groupNamesOnDay(ds,myGrp);
+  var s=groupNamesOnDay(ds,myGrp).slice().sort(staffOrder);
   var c=(stats.days[ds]&&stats.days[ds].count)||0;
   var cap=capOf(ds);
   var dt=new Date(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10));
   document.getElementById('namespop-title').textContent=fmtShort(ds)+'（週'+WD[dt.getDay()]+'）'+myGrp+'休假名單';
   document.getElementById('namespop-sub').textContent=unlimited
     ?(myGrp+'組共 '+s.length+' 人休假（無上限限制）')
-    :('銷售佔名額 '+c+' / '+cap+' 人'+(cap<stats.maxLeave?'（單日特調上限）':''));
-  document.getElementById('namespop-list').innerHTML=s.length
-    ? s.map(function(n){return '<span class="sheet-pill">'+esc(n)+'</span>';}).join('')
-    : '<span class="picked-empty">'+myGrp+'組當日尚無人排休</span>';
+    :('這裡先收需求，最後由主管排班');
+  var listEl=document.getElementById('namespop-list');
+  if(unlimited){
+    listEl.innerHTML='<div class="sheet-list">'+(s.length
+      ? s.map(function(n){return '<span class="sheet-pill">'+esc(n)+'</span>';}).join('')
+      : '<span class="picked-empty">'+myGrp+'組當日尚無人排休</span>')+'</div>';
+  }else{
+    var counted=s.filter(function(n){return EXEMPT.indexOf(n)<0;});
+    var extra=s.filter(function(n){return EXEMPT.indexOf(n)>=0;});
+    var h='<div class="sheet-sec">已排休 '+c+' / '+cap+' 人</div><div class="sheet-list">'
+      +(counted.length?counted.map(function(n){return '<span class="sheet-pill">'+esc(n)+'</span>';}).join(''):'<span class="picked-empty">尚無人排休</span>')
+      +'</div>';
+    if(extra.length){
+      h+='<div class="sheet-sec"><small>另計（不佔這 '+cap+' 個名額）</small></div><div class="sheet-list">'
+        +extra.map(function(n){return '<span class="sheet-pill exempt">'+esc(n)+'</span>';}).join('')+'</div>';
+    }
+    listEl.innerHTML=h;
+  }
+  var wishEl=document.getElementById('namespop-wish');
+  wishEl.innerHTML='';
+  if(!unlimited&&c>=cap&&!mine.has(ds)){
+    var wished=myWishes.has(ds);
+    var full2=!wished&&myWishes.size>=2;
+    wishEl.innerHTML='<button class="wish-btn'+(wished?' on':'')+'" id="wish-toggle"'+(full2?' disabled':'')+'>'
+      +(wished?'○ 已記下想排（不保證）・點此取消':(full2?'想排已記滿 2 天':'這天滿了，記給主管看（限 2 天）'))
+      +'</button><div class="wish-note">不保證排得到，主管排班時會參考；只有主管看得到。</div>';
+    var btn=document.getElementById('wish-toggle');
+    if(btn&&!full2)btn.onclick=async function(){
+      btn.disabled=true;
+      try{
+        var r=await api('/api/wish',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({name:me,month:month,date:ds,pin:savedPin(me),on:!wished})});
+        myWishes=new Set(r.wishes||[]);
+        showToast(wished?'已取消想排':'已記下，主管排班時會參考（不保證）');
+        renderCal();showNames(ds);
+      }catch(e){
+        var code=e&&e.body&&e.body.error;
+        showToast(code==='wish_limit'?'想排最多記 2 天':code==='not_full'?'這天還沒滿，可以直接選':'儲存失敗，請重試','err');
+        btn.disabled=false;
+      }
+    };
+  }
   document.getElementById('namespop-bg').classList.add('open');
   document.getElementById('namespop').classList.add('open');
 }
@@ -993,7 +1046,7 @@ function renderCal(){
     var pct=Math.min(100,Math.round((c/cap)*100));
     var tight=(cap-c===1&&c>0)?' tight':'';
     if(isFull(ds)){
-      return '<div class="day full'+wc+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">已滿</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
+      return '<div class="day full'+wc+'" data-ds="'+ds+'">'+(myWishes.has(ds)?'<span class="wish-dot">○</span>':'')+'<span class="n">'+d+'</span><span class="c">已滿</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
     }
     var wkFull=(!unlimited&&weekCount(ds)>=WEEKLY)?' wk-full':'';
     return '<div class="day'+wc+lc+tight+wkFull+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">'+c+'/'+cap+'</span><span class="bar-mini"><i style="width:'+pct+'%"></i></span></div>';
@@ -1020,7 +1073,7 @@ function renderCal(){
 
   h+='<div class="legend">'
     +'<span class="leg-item"><i class="leg-dot me"></i>我的休假</span>'
-    +(unlimited?'':'<span class="leg-item"><i class="leg-dot lc"></i>名額較少</span><span class="leg-item"><i class="leg-dot full"></i>已滿（可查名單）</span>')
+    +(unlimited?'':'<span class="leg-item"><i class="leg-dot lc"></i>名額較少</span><span class="leg-item"><i class="leg-dot full"></i>已滿（可查名單）</span><span class="leg-item">○ 想排（不保證）</span>')
     +'<span class="leg-item"><i class="leg-dot closed"></i>未開放</span>'
     +'</div>';
 

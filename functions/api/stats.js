@@ -26,5 +26,10 @@ export async function onRequestGet({ request, env }) {
       days[d].byGroup[g].push(r.name);
     }
   }
+  const order = n => { const i = cfg.staff.indexOf(n); return i < 0 ? 999 : i; };
+  for (const d of Object.values(days)) {
+    d.names.sort((a, b) => order(a) - order(b));
+    for (const g of Object.keys(d.byGroup)) d.byGroup[g].sort((a, b) => order(a) - order(b));
+  }
   return Response.json({ month, maxLeave: cfg.maxLeave, caps: await readCaps(env, month), groups: cfg.groups, days });
 }

@@ -18,5 +18,10 @@ export async function onRequestGet({ request, env }) {
   ).bind(name, month).first();
   let leave = [];
   if (row) { try { leave = JSON.parse(row.leave_dates); } catch {} }
-  return Response.json({ name, month, leave });
+  let wishes = [];
+  try {
+    const wr = await env.DB.prepare('SELECT date FROM wishes WHERE name = ? AND month = ? ORDER BY date').bind(name, month).all();
+    wishes = (wr.results || []).map(r => r.date);
+  } catch {}
+  return Response.json({ name, month, leave, wishes });
 }
