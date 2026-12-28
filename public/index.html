@@ -478,6 +478,12 @@ body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 .pin-forgot{font-size:14px;color:var(--ink-muted);text-align:center;margin-top:14px;line-height:1.6}
 .day .wish-dot{position:absolute;top:3px;right:5px;font-size:11px;color:#B45309;line-height:1}
 .day{position:relative}
+.day.hol{background:#FFF5F5}
+.day.hol .n{color:#C53030}
+.day .hol-name{font-size:10px;font-weight:700;color:#C53030;line-height:1.15;white-space:nowrap}
+.day.me .hol-name,.day.full .hol-name{color:#C53030}
+.hol-strip{margin-top:10px;font-size:13px;color:var(--ink-secondary);line-height:1.7}
+.hol-strip b{color:#C53030}
 
 /* Toast */
 .toast{
@@ -564,6 +570,19 @@ var GROUPS=null;
 var WEEKLY=2;
 var OPENFROM='',OPENTO='';
 var WD=['日','一','二','三','四','五','六'];
+/* 2027 國定假日（含補假），依行政院人事行政總處 116 年辦公日曆表；每年更新這張表即可 */
+var HOLIDAYS={
+'2027-01-01':'元旦',
+'2027-02-04':'小年夜','2027-02-05':'除夕','2027-02-06':'初一','2027-02-07':'初二','2027-02-08':'初三','2027-02-09':'春節補假','2027-02-10':'春節補假',
+'2027-02-28':'和平紀念','2027-03-01':'補假',
+'2027-04-04':'兒童節','2027-04-05':'清明節','2027-04-06':'補假','2027-04-30':'補假',
+'2027-05-01':'勞動節','2027-06-09':'端午節',
+'2027-09-15':'中秋節','2027-09-28':'教師節',
+'2027-10-10':'國慶日','2027-10-11':'補假','2027-10-25':'光復節',
+'2027-12-24':'補假','2027-12-25':'行憲紀念','2027-12-31':'補假',
+'2028-01-01':'元旦'
+};
+function holidayOf(ds){return HOLIDAYS[ds]||'';}
 
 function deriveGroups(){
   var out={'銷售':[],'外送':[],'後場':[],'管理':[]};
@@ -936,7 +955,7 @@ function showNames(ds){
   var c=(stats.days[ds]&&stats.days[ds].count)||0;
   var cap=capOf(ds);
   var dt=new Date(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10));
-  document.getElementById('namespop-title').textContent=fmtShort(ds)+'（週'+WD[dt.getDay()]+'）'+myGrp+'休假名單';
+  document.getElementById('namespop-title').textContent=fmtShort(ds)+'（週'+WD[dt.getDay()]+'）'+(holidayOf(ds)?'・'+holidayOf(ds):'')+' '+myGrp+'休假名單';
   document.getElementById('namespop-sub').textContent=unlimited
     ?(myGrp+'組共 '+s.length+' 人休假（無上限限制）')
     :('這裡先收需求，最後由主管排班');
@@ -1030,15 +1049,16 @@ function renderCal(){
   function cell(ds,d){
     var pp=ds.split('-'),w=new Date(+pp[0],+pp[1]-1,+pp[2]).getDay();
     var wc=w===0?' sun':(w===6?' sat':'');
+    var hol=holidayOf(ds),hc=hol?' hol':'',hh=hol?'<span class="hol-name">'+hol+'</span>':'';
     if(mine.has(ds)){
-      return '<div class="day me" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">✓ 休</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
+      return '<div class="day me'+hc+'" data-ds="'+ds+'"><span class="n">'+d+'</span>'+hh+'<span class="c">✓ 休</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
     }
     if(closed(ds)){
-      return '<div class="day closed'+wc+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">'+((OPENFROM&&ds<OPENFROM)?'已排完':'未開放')+'</span></div>';
+      return '<div class="day closed'+wc+hc+'" data-ds="'+ds+'"><span class="n">'+d+'</span>'+hh+'<span class="c">'+((OPENFROM&&ds<OPENFROM)?'已排完':'未開放')+'</span></div>';
     }
     if(unlimited){
       var gCnt=groupNamesOnDay(ds,myGrp).length;
-      return '<div class="day'+wc+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">'+(gCnt>0?(gCnt+'人休'):'可選')+'</span></div>';
+      return '<div class="day'+wc+hc+'" data-ds="'+ds+'"><span class="n">'+d+'</span>'+hh+'<span class="c">'+(gCnt>0?(gCnt+'人休'):'可選')+'</span></div>';
     }
     var c=(stats.days[ds]&&stats.days[ds].count)||0;
     var cap=capOf(ds);
@@ -1046,10 +1066,10 @@ function renderCal(){
     var pct=Math.min(100,Math.round((c/cap)*100));
     var tight=(cap-c===1&&c>0)?' tight':'';
     if(isFull(ds)){
-      return '<div class="day full'+wc+'" data-ds="'+ds+'">'+(myWishes.has(ds)?'<span class="wish-dot">○</span>':'')+'<span class="n">'+d+'</span><span class="c">已滿</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
+      return '<div class="day full'+wc+hc+'" data-ds="'+ds+'">'+(myWishes.has(ds)?'<span class="wish-dot">○</span>':'')+'<span class="n">'+d+'</span>'+hh+'<span class="c">已滿</span><span class="bar-mini"><i style="width:100%"></i></span></div>';
     }
     var wkFull=(!unlimited&&weekCount(ds)>=WEEKLY)?' wk-full':'';
-    return '<div class="day'+wc+lc+tight+wkFull+'" data-ds="'+ds+'"><span class="n">'+d+'</span><span class="c">'+c+'/'+cap+'</span><span class="bar-mini"><i style="width:'+pct+'%"></i></span></div>';
+    return '<div class="day'+wc+lc+tight+wkFull+hc+'" data-ds="'+ds+'"><span class="n">'+d+'</span>'+hh+'<span class="c">'+c+'/'+cap+'</span><span class="bar-mini"><i style="width:'+pct+'%"></i></span></div>';
   }
 
   for(var d=1;d<=dim;d++)h+=cell(month+'-'+String(d).padStart(2,'0'),d);
@@ -1075,7 +1095,12 @@ function renderCal(){
     +'<span class="leg-item"><i class="leg-dot me"></i>我的休假</span>'
     +(unlimited?'':'<span class="leg-item"><i class="leg-dot lc"></i>名額較少</span><span class="leg-item"><i class="leg-dot full"></i>已滿（可查名單）</span><span class="leg-item">○ 想排（不保證）</span>')
     +'<span class="leg-item"><i class="leg-dot closed"></i>未開放</span>'
+    +'<span class="leg-item"><i class="leg-dot" style="background:#FED7D7"></i>國定假日</span>'
     +'</div>';
+  var monthHols=Object.keys(HOLIDAYS).filter(function(ds){return ds.startsWith(month);}).sort();
+  if(monthHols.length){
+    h+='<div class="hol-strip"><b>本月節日</b>　'+monthHols.map(function(ds){return fmtShort(ds)+' '+HOLIDAYS[ds];}).join('・')+'</div>';
+  }
 
   if(gap>7){
     h+='<div class="inline-alert warn show">提醒：目前排法最長連續 '+gap+' 天未休，建議每 7 天至少安排 1 天休假。</div>';
