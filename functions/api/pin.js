@@ -28,7 +28,9 @@ export async function checkPin(env, name, pin) {
   }
   await env.DB.prepare(
     `INSERT INTO pin_fails (name, fails, last_fail) VALUES (?, 1, datetime('now'))
-     ON CONFLICT(name) DO UPDATE SET fails = fails + 1, last_fail = datetime('now')`
+     ON CONFLICT(name) DO UPDATE SET
+       fails = CASE WHEN last_fail > datetime('now', '-10 minutes') THEN fails + 1 ELSE 1 END,
+       last_fail = datetime('now')`
   ).bind(name).run();
   const f2 = await env.DB.prepare('SELECT fails FROM pin_fails WHERE name = ?').bind(name).first();
   return (f2 && f2.fails >= MAX_FAILS) ? 'locked' : 'bad_pin';

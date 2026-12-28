@@ -41,9 +41,6 @@ export async function onRequestPost({ request, env }) {
   const openFrom = cfg.openFrom || '', openTo = cfg.openTo || '';
   const picked = raw.filter(isValidDate);
   const all = [...new Set(picked)].sort();
-  const invalid = [...new Set(raw.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isValidDate(d)))];
-  const rejectedClosed = [...invalid, ...all.filter(d => (openFrom && d < openFrom) || (openTo && d > openTo))].sort();
-  const dates = all.filter(d => !rejectedClosed.includes(d));
 
   function isValidDate(d) {
     if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
@@ -59,26 +56,35 @@ export async function onRequestPost({ request, env }) {
   ).bind(addMonths(month, -1), month, addMonths(month, 1)).all();
   const counts = {};
   const weeklyCount = {};
+  const existing = new Set();
   for (const r of rows.results || []) {
     let ds = [];
     try { ds = JSON.parse(r.leave_dates); } catch {}
     if (r.month === month) {
-      if (r.name === name) continue;
+      if (r.name === name) { for (const d of ds) existing.add(d); continue; }
       if (cfg.exempt.includes(r.name)) continue;
       for (const d of ds) counts[d] = (counts[d] || 0) + 1;
     } else if (r.name === name) {
       for (const d of ds) { const w = weekKey(d); weeklyCount[w] = (weeklyCount[w] || 0) + 1; }
     }
   }
+  // 已存過的日期一律保留：開放區間縮小、上限調低後編輯其他日期，不能把舊假洗掉
+  const invalid = [...new Set(raw.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isValidDate(d) && !existing.has(d)))];
+  const rejectedClosed = [...invalid, ...all.filter(d => !existing.has(d) && ((openFrom && d < openFrom) || (openTo && d > openTo)))].sort();
+  const dates = all.filter(d => !rejectedClosed.includes(d));
+  const kept = dates.filter(d => existing.has(d));
+  const fresh = dates.filter(d => !existing.has(d));
+
   const unlimitedSelf = isUnlimited(cfg, name);
-  const passedDaily = unlimitedSelf ? dates : dates.filter(d => (counts[d] || 0) < capFor(d));
-  const rejected = unlimitedSelf ? [] : dates.filter(d => (counts[d] || 0) >= capFor(d));
+  const passedDaily = unlimitedSelf ? fresh : fresh.filter(d => (counts[d] || 0) < capFor(d));
+  const rejected = unlimitedSelf ? [] : fresh.filter(d => (counts[d] || 0) >= capFor(d));
 
   // 外送、後場、管理人員沒有每日上限與每週上限限制；銷售人員每人每週最多 weeklyCap 天
-  const accepted = [], rejectedWeekly = [];
+  const accepted = [...kept], rejectedWeekly = [];
   if (unlimitedSelf) {
     accepted.push(...passedDaily);
   } else {
+    for (const d of kept) { const w = weekKey(d); weeklyCount[w] = (weeklyCount[w] || 0) + 1; }
     for (const d of passedDaily) {
       const w = weekKey(d);
       weeklyCount[w] = weeklyCount[w] || 0;
@@ -86,6 +92,7 @@ export async function onRequestPost({ request, env }) {
       else rejectedWeekly.push(d);
     }
   }
+  accepted.sort();
 
   await env.DB.prepare(
     `INSERT INTO submissions (name, month, leave_dates, prefs, updated_at)

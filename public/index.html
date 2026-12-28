@@ -689,8 +689,8 @@ function groupOf(name){
 }
 function isUnlimited(name){return groupOf(name)!=='銷售'||EXEMPT.indexOf(name)>=0;}
 
-function nextMonth(){var d=new Date();d.setMonth(d.getMonth()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
-var month=nextMonth(), me=null, mine=new Set(), serverMine=new Set(), myWishes=new Set(), stats={days:{},caps:{},maxLeave:4}, done=false, poll=null, inspectMode=false;
+function nextMonth(){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+var month=nextMonth(), me=null, mine=new Set(), serverMine=new Set(), myWishes=new Set(), neighborLeave=new Set(), stats={days:{},caps:{},maxLeave:4}, done=false, poll=null, inspectMode=false;
 var toastTimer=null;
 
 function showToast(msg,type){
@@ -704,7 +704,7 @@ function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').repl
 function ml(){var p=month.split('-');return p[0]+' 年 '+parseInt(p[1],10)+' 月';}
 function fmtShort(ds){return parseInt(ds.slice(5,7),10)+'/'+parseInt(ds.slice(8),10);}
 function weekKey(ds){var p=ds.split('-');var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));dt.setUTCDate(dt.getUTCDate()-((dt.getUTCDay()+6)%7));return dt.toISOString().slice(0,10);}
-function weekCount(ds){var w=weekKey(ds),c=0;mine.forEach(function(x){if(weekKey(x)===w)c++;});return c;}
+function weekCount(ds){var w=weekKey(ds),seen={},c=0;mine.forEach(function(x){seen[x]=1;});neighborLeave.forEach(function(x){seen[x]=1;});Object.keys(seen).forEach(function(x){if(weekKey(x)===w)c++;});return c;}
 function dayName(a){return a.map(function(ds){return parseInt(ds.slice(8),10)+'號';}).join('、');}
 function isDirty(){
   if(mine.size!==serverMine.size)return true;
@@ -737,13 +737,18 @@ function shiftMonth(k){
     showToast('尚有未儲存的變更，請先按「儲存變更」或「還原」','err');
     return;
   }
+  var prevMonth=month;
   var p=month.split('-'),y=+p[0],m=+p[1]+k;
   if(m<1){m=12;y--;}if(m>12){m=1;y++;}
   month=y+'-'+String(m).padStart(2,'0');
-  mine=new Set();serverMine=new Set();myWishes=new Set();done=false;inspectMode=false;
+  done=false;inspectMode=false;
   if(me){
-    fetchMine().then(function(){render();fetchStats();});
+    fetchMine().then(function(ok){
+      if(!ok){month=prevMonth;showToast('連線失敗，月份沒有切換，請檢查網路後重試','err');render();return;}
+      render();fetchStats();
+    });
   }else{
+    mine=new Set();serverMine=new Set();myWishes=new Set();neighborLeave=new Set();
     render();fetchStats();
   }
 }
@@ -812,8 +817,8 @@ function boardHtml(){
     }else{
       var tags=['出國','回鄉','家庭旅遊','陪家人','其他'];
       h+='<div class="board-form"><div class="board-dates">'
-        +'<label>從<input type="date" id="board-from" value="'+esc(boardDraft.from)+'"'+(OPENFROM?' min="'+OPENFROM+'"':'')+(OPENTO?' max="'+OPENTO+'"':'')+'></label>'
-        +'<label>到<input type="date" id="board-to" value="'+esc(boardDraft.to)+'"'+(OPENFROM?' min="'+OPENFROM+'"':'')+(OPENTO?' max="'+OPENTO+'"':'')+'></label>'
+        +'<label>從<input type="date" id="board-from" value="'+esc(boardDraft.from)+'"></label>'
+        +'<label>到<input type="date" id="board-to" value="'+esc(boardDraft.to)+'"></label>'
         +'</div><div class="board-reasons">'
         +tags.map(function(x){return '<button class="board-chip'+(boardDraft.tag===x?' on':'')+'" data-board-tag="'+x+'">'+x+'</button>';}).join('')
         +'</div>'
@@ -871,9 +876,17 @@ function bindBoard(){
     }
   };
 }
+var lastStatsKey='',pollCount=0;
 async function fetchStats(){
-  try{stats=await api('/api/stats?month='+month);}catch(e){return;}
+  var s;
+  try{s=await api('/api/stats?month='+month);}catch(e){return;}
+  stats=s;
   await fetchConfig();
+  pollCount++;
+  if(pollCount%6===0&&!boardFormOpen&&document.getElementById('board-list'))fetchBoard();
+  var key=month+'|'+JSON.stringify(stats)+'|'+OPENFROM+'|'+OPENTO+'|'+WEEKLY+'|'+EXEMPT.join(',')+'|'+(me||'')+'|'+done;
+  if(key===lastStatsKey)return;
+  lastStatsKey=key;
   if(!me)renderNames(document.getElementById('view'));
   else if(!done&&!boardFormOpen)renderCal();
 }
@@ -883,8 +896,10 @@ async function fetchMine(){
     serverMine=new Set(r.leave||[]);
     mine=new Set(serverMine);
     myWishes=new Set(r.wishes||[]);
+    neighborLeave=new Set(r.neighbor||[]);
+    return true;
   }catch(e){
-    serverMine=new Set();mine=new Set();myWishes=new Set();
+    return false;
   }
 }
 
@@ -1031,7 +1046,7 @@ async function pickName(n){
   if(hasPin&&sp){
     try{
       var v=await api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,pin:sp})});
-      if(v&&v.ok){await fetchMine();render();fetchStats();return;}
+      if(v&&v.ok){if(await fetchMine()){render();fetchStats();return;}renderPin(n,true,'連線失敗，休假沒載入，請檢查網路後重試');return;}
     }catch(e){}
     clearPinLocal(n);
   }
@@ -1078,10 +1093,8 @@ function renderPin(n,hasPin,msg){
       var r=await api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hasPin?{name:n,pin:p}:{name:n,newPin:p})});
       if(r&&r.ok){
         savePinLocal(n,p);
-        await fetchMine();
-        render();
-        fetchStats();
-        return;
+        if(await fetchMine()){render();fetchStats();return;}
+        m.textContent='連線失敗，休假沒載入，請檢查網路後重試';m.classList.add('show');
       }
       m.textContent='驗證失敗，請重試';m.classList.add('show');
     }catch(e){
@@ -1380,12 +1393,14 @@ async function submit(){
       msg+='以下日期不開放選擇：'+dayName(r.rejectedClosed)+'。';
     }
     if(msg){
+      serverMine=new Set([...mine]);
+      await fetchStats();
       renderCal();
       var errEl=document.getElementById('err');
-      if(errEl){errEl.textContent=msg;errEl.classList.add('show');}
+      if(errEl){errEl.textContent=msg+'其他日期已儲存。';errEl.classList.add('show');}
       updateStickyBar();
       showToast('部分日期無法選取，請確認','err');
-      await fetchStats();await fetchMine();return;
+      return;
     }
     serverMine=new Set([...mine]);
     done=true;
