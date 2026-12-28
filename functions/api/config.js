@@ -34,6 +34,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS pins (name TEXT PRIMARY KEY, pin_hash TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
   `CREATE TABLE IF NOT EXISTS pin_fails (name TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, last_fail TEXT NOT NULL DEFAULT (datetime('now')))`,
   `CREATE TABLE IF NOT EXISTS day_caps (day TEXT PRIMARY KEY, cap INTEGER NOT NULL)`, // 單日自訂休假人數上限（無資料=用預設 maxLeave）
+  `CREATE TABLE IF NOT EXISTS board (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, from_date TEXT NOT NULL, to_date TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')))`, // 連休留言板（公開、不佔名額）
   `CREATE TABLE IF NOT EXISTS wishes (name TEXT NOT NULL, month TEXT NOT NULL, date TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (name, month, date))` // 滿日想排（不保證、只給主管看、每人每月限2天）
 ];
 

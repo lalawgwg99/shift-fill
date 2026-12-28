@@ -561,6 +561,31 @@ body{background:#fff}
   .day{min-height:62px;border-radius:11px}
   .cal{gap:4px}
 }
+
+/* 連休留言板 */
+.board{margin-top:26px}
+.board-head{font-size:19px;font-weight:800;color:var(--ink)}
+.board-sub{font-size:13px;color:var(--ink-muted);margin-top:3px;line-height:1.55}
+.board-row{display:flex;gap:11px;padding:13px 0;border-bottom:1px solid #EEF2F0;align-items:flex-start}
+.board-row:last-child{border-bottom:none}
+.board-av{width:38px;height:38px;border-radius:11px;background:var(--green-soft);color:var(--green-dark);font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;flex:none}
+.board-main{flex:1;min-width:0}
+.board-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.board-name{font-weight:800;font-size:15px;color:var(--ink)}
+.board-grp{font-size:12px;color:var(--ink-muted)}
+.board-range{font-size:16px;font-weight:800;color:var(--green-dark);margin-top:1px}
+.board-days{font-size:12px;font-weight:700;background:var(--green-soft);color:var(--green-dark);border-radius:6px;padding:1px 7px}
+.board-reason{font-size:14px;color:#3D4A44;margin-top:2px;line-height:1.5;word-break:break-word}
+.board-del{flex:none;background:none;border:none;color:#B0BDB6;font-size:13px;padding:8px 4px;cursor:pointer;min-height:44px}
+.board-empty{font-size:14px;color:var(--ink-muted);padding:14px 0}
+.board-form{margin-top:14px}
+.board-dates{display:flex;gap:10px;align-items:center}
+.board-dates label{flex:1;font-size:13px;color:var(--ink-muted)}
+.board-dates input{width:100%;margin-top:4px;padding:11px 10px;border:1.5px solid #D8E2DC;border-radius:10px;font-size:15px;background:#fff;color:var(--ink)}
+.board-reasons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.board-chip{padding:9px 14px;border-radius:10px;border:none;background:#F0F4F2;color:#3D4A44;font-size:14px;font-weight:700;cursor:pointer;min-height:44px}
+.board-chip.on{background:var(--green);color:#fff}
+.board-text{width:100%;margin-top:10px;padding:12px;border:1.5px solid #D8E2DC;border-radius:10px;font-size:15px;background:#fff;color:var(--ink);box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -756,11 +781,101 @@ async function fetchConfig(){
     if(c.openTo!==undefined)OPENTO=c.openTo||'';
   }catch(e){}
 }
+var boardPosts=[],boardLoaded=false,boardFormOpen=false,boardDraft={from:'',to:'',reason:'',tag:''};
+async function fetchBoard(){
+  try{var r=await api('/api/board');boardPosts=r.posts||[];boardLoaded=true;}catch(e){boardPosts=[];boardLoaded=true;}
+  var el=document.getElementById('board-list');
+  if(el)el.innerHTML=boardListHtml();
+  bindBoardDeletes();
+}
+function boardListHtml(){
+  if(!boardLoaded)return '<div class="board-empty">載入中…</div>';
+  if(!boardPosts.length)return '<div class="board-empty">目前沒有留言。想連休好幾天的人，點下面留言讓主管和大家先知道。</div>';
+  return boardPosts.map(function(b){
+    var days=Math.round((Date.parse(b.to_date)-Date.parse(b.from_date))/86400000)+1;
+    return '<div class="board-row"><div class="board-av">'+esc(b.name.slice(-1))+'</div>'
+      +'<div class="board-main"><div class="board-top"><span class="board-name">'+esc(b.name)+'</span><span class="board-grp">'+esc(groupOf(b.name))+'組</span><span class="board-days">共 '+days+' 天</span></div>'
+      +'<div class="board-range">'+fmtShort(b.from_date)+' – '+fmtShort(b.to_date)+'</div>'
+      +(b.reason?'<div class="board-reason">'+esc(b.reason)+'</div>':'')
+      +'</div>'
+      +(me&&b.name===me?'<button class="board-del" data-board-del="'+b.id+'">刪除</button>':'')
+      +'</div>';
+  }).join('');
+}
+function boardHtml(){
+  var h='<div class="board"><div class="board-head">連休留言板</div>'
+    +'<div class="board-sub">每週只能排 '+WEEKLY+' 天，想連休好幾天（出國、回鄉…）先在這裡留言，主管和大家都看得到。留言不佔名額、也不保證核准，正式休假還是要在月曆上點選。</div>'
+    +'<div id="board-list">'+boardListHtml()+'</div>';
+  if(me){
+    if(!boardFormOpen){
+      h+='<button class="btn-ghost" id="board-open" style="margin-top:12px">我要留言（想連休）</button>';
+    }else{
+      var tags=['出國','回鄉','家庭旅遊','陪家人','其他'];
+      h+='<div class="board-form"><div class="board-dates">'
+        +'<label>從<input type="date" id="board-from" value="'+esc(boardDraft.from)+'"'+(OPENFROM?' min="'+OPENFROM+'"':'')+(OPENTO?' max="'+OPENTO+'"':'')+'></label>'
+        +'<label>到<input type="date" id="board-to" value="'+esc(boardDraft.to)+'"'+(OPENFROM?' min="'+OPENFROM+'"':'')+(OPENTO?' max="'+OPENTO+'"':'')+'></label>'
+        +'</div><div class="board-reasons">'
+        +tags.map(function(x){return '<button class="board-chip'+(boardDraft.tag===x?' on':'')+'" data-board-tag="'+x+'">'+x+'</button>';}).join('')
+        +'</div>'
+        +'<input class="board-text" id="board-reason" maxlength="100" placeholder="補充說明（可不寫），例如：帶爸媽去日本" value="'+esc(boardDraft.reason)+'">'
+        +'<button class="btn-primary" id="board-send" style="margin-top:12px">送出留言</button>'
+        +'<button class="btn-ghost" id="board-cancel" style="margin-top:8px">取消</button>'
+        +'</div>';
+    }
+  }else{
+    h+='<div class="board-sub" style="margin-top:10px">想留言先點你的姓名登入。</div>';
+  }
+  return h+'</div>';
+}
+function bindBoardDeletes(){
+  document.querySelectorAll('[data-board-del]').forEach(function(b){
+    b.onclick=async function(){
+      try{
+        await api('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',name:me,pin:savedPin(me),id:+b.getAttribute('data-board-del')})});
+        showToast('留言已刪除','ok');fetchBoard();
+      }catch(err){showToast('刪除失敗，請再試一次','err');}
+    };
+  });
+}
+function bindBoard(){
+  bindBoardDeletes();
+  if(!boardLoaded)fetchBoard();
+  var open=document.getElementById('board-open');
+  if(open)open.onclick=function(){boardFormOpen=true;renderCal();};
+  var cancel=document.getElementById('board-cancel');
+  if(cancel)cancel.onclick=function(){boardFormOpen=false;boardDraft={from:'',to:'',reason:'',tag:''};renderCal();};
+  document.querySelectorAll('[data-board-tag]').forEach(function(c){
+    c.onclick=function(){
+      boardDraft.tag=boardDraft.tag===c.getAttribute('data-board-tag')?'':c.getAttribute('data-board-tag');
+      var f=document.getElementById('board-from'),tt=document.getElementById('board-to'),r=document.getElementById('board-reason');
+      if(f)boardDraft.from=f.value;if(tt)boardDraft.to=tt.value;if(r)boardDraft.reason=r.value;
+      renderCal();
+    };
+  });
+  var send=document.getElementById('board-send');
+  if(send)send.onclick=async function(){
+    var from=document.getElementById('board-from').value,to=document.getElementById('board-to').value;
+    var txt=document.getElementById('board-reason').value.trim();
+    if(!from||!to){showToast('先選從幾號到幾號','err');return;}
+    if(from>to){showToast('結束日不能比開始日早','err');return;}
+    var reason=(boardDraft.tag?boardDraft.tag+(txt?'：':''):'')+txt;
+    send.disabled=true;send.textContent='送出中…';
+    try{
+      await api('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:me,pin:savedPin(me),from:from,to:to,reason:reason})});
+      boardFormOpen=false;boardDraft={from:'',to:'',reason:'',tag:''};
+      showToast('留言已送出，大家都看得到','ok');
+      await fetchBoard();renderCal();
+    }catch(err){
+      send.disabled=false;send.textContent='送出留言';
+      showToast(err&&err.body&&err.body.error==='limit'?'每人最多 3 則留言，先刪掉舊的':'送出失敗，請再試一次','err');
+    }
+  };
+}
 async function fetchStats(){
   try{stats=await api('/api/stats?month='+month);}catch(e){return;}
   await fetchConfig();
   if(!me)renderNames(document.getElementById('view'));
-  else if(!done)renderCal();
+  else if(!done&&!boardFormOpen)renderCal();
 }
 async function fetchMine(){
   try{
@@ -892,7 +1007,9 @@ function renderNames(v){
     h+='</div></div>';
   });
   h+='</section>';
+  h+='<section class="card">'+boardHtml()+'</section>';
   v.innerHTML=h;
+  bindBoard();
   var qr=document.getElementById('quick-resume');
   if(qr)qr.onclick=function(){pickName(lu);};
   v.querySelectorAll('.staff-btn').forEach(function(b){
@@ -1162,10 +1279,12 @@ function renderCal(){
   if(gap>7){
     h+='<div class="inline-alert warn show">提醒：目前排法最長連續 '+gap+' 天未休，建議每 7 天至少安排 1 天休假。</div>';
   }
+  h+=boardHtml();
   h+='<div class="inline-alert err" id="err"></div></section>';
 
   v.innerHTML=h;
 
+  bindBoard();
   var gnm=document.getElementById('go-next-month');
   if(gnm)gnm.onclick=function(){shiftMonth(1);};
   document.getElementById('switchuser').onclick=function(){
@@ -1192,7 +1311,7 @@ function renderCal(){
         mine.delete(ds);
       }else{
         if(!unlimited&&weekCount(ds)>=WEEKLY){
-          showToast('這週已選滿 '+WEEKLY+' 天，先取消這週一天就能改選','err');
+          showToast('這週已選滿 '+WEEKLY+' 天。想連休好幾天，先到下面「連休留言板」留言','err');
           return;
         }
         mine.add(ds);

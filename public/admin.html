@@ -476,7 +476,7 @@ var staffFilter='all';
 var selectedMonth='';
 var capBrush='cycle';
 var capEdit=false;
-var cachedWishes=[];
+var cachedWishes=[],cachedBoard=[];
 var cachedExport=null;
 var cachedCaps={};
 var cachedStats=null;
@@ -695,7 +695,8 @@ async function renderOverview(box){
     var res=await Promise.all([
       api('/api/export?month='+selectedMonth),
       api('/api/caps?month='+selectedMonth),
-      api('/api/wish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',token:token,month:selectedMonth})}).catch(function(){return {body:{wishes:[]}};})
+      api('/api/wish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',token:token,month:selectedMonth})}).catch(function(){return {body:{wishes:[]}};}),
+      api('/api/board').catch(function(){return {body:{posts:[]}};})
     ]);
     if(res[0].status!==200||!res[0].body){
       document.getElementById('ov-body').innerHTML='<div class="center-msg">讀取失敗，請稍後重試</div>';
@@ -704,6 +705,7 @@ async function renderOverview(box){
     cachedExport=res[0].body;
     cachedCaps=(res[1].body&&res[1].body.caps)||{};
     cachedWishes=(res[2]&&res[2].body&&res[2].body.wishes)||[];
+    cachedBoard=(res[3]&&res[3].body&&res[3].body.posts)||[];
     drawOverviewBody();
   }catch(e){
     document.getElementById('ov-body').innerHTML='<div class="center-msg">連線失敗，請檢查網路</div>';
@@ -796,6 +798,18 @@ function drawOverviewBody(){
       +'<strong>滿日想排（不保證，排班參考）：</strong>'
       +Object.keys(wishByDay).sort().map(function(ds){
           return '<div style="margin-top:4px">'+fmtShort(ds)+'：'+wishByDay[ds].map(function(n){return '<span class="missing-tag">'+esc(n)+'</span>';}).join(' ')+'</div>';
+        }).join('')
+      +'</div>';
+  }
+
+  var boardInScope=(cachedBoard||[]).filter(function(b){return inScope(b.name);});
+  if(boardInScope.length){
+    h+='<div class="missing-strip" style="display:block">'
+      +'<strong>連休留言板（不佔名額，排班參考）：</strong>'
+      +boardInScope.map(function(b){
+          var days=Math.round((Date.parse(b.to_date)-Date.parse(b.from_date))/86400000)+1;
+          return '<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>'+esc(b.name)+'　'+fmtShort(b.from_date)+' – '+fmtShort(b.to_date)+'（共 '+days+' 天）'+(b.reason?'　'+esc(b.reason):'')+'</span>'
+            +'<button class="btn-secondary" data-board-del="'+b.id+'" style="padding:4px 10px;font-size:12px;flex:none">刪除</button></div>';
         }).join('')
       +'</div>';
   }
@@ -894,6 +908,13 @@ function drawOverviewBody(){
       navigator.clipboard.writeText(txt).then(function(){showToast('已複製催填訊息，可直接貼到 LINE 群組','ok');});
     }else{showToast(txt);}
   };
+  wrap.querySelectorAll('[data-board-del]').forEach(function(b){
+    b.onclick=async function(){
+      await api('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-delete',token:token,id:+b.getAttribute('data-board-del')})});
+      cachedBoard=(cachedBoard||[]).filter(function(x){return x.id!==+b.getAttribute('data-board-del');});
+      drawOverviewBody();showToast('留言已刪除','ok');
+    };
+  });
   wrap.querySelectorAll('[data-ov]').forEach(function(b){
     b.onclick=function(){overviewMode=b.getAttribute('data-ov');drawOverviewBody();};
   });
