@@ -41,14 +41,15 @@ export async function onRequestPost({ request, env }) {
   const openFrom = cfg.openFrom || '', openTo = cfg.openTo || '';
   const picked = raw.filter(isValidDate);
   const all = [...new Set(picked)].sort();
-  const rejectedClosed = all.filter(d => (openFrom && d < openFrom) || (openTo && d > openTo));
+  const invalid = [...new Set(raw.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isValidDate(d)))];
+  const rejectedClosed = [...invalid, ...all.filter(d => (openFrom && d < openFrom) || (openTo && d > openTo))].sort();
   const dates = all.filter(d => !rejectedClosed.includes(d));
 
   function isValidDate(d) {
     if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
     if (d < month + '-01') return false;
-    // 有結束日且跨到下個月：尾巴日期（如下個月的 11/1）也算這個月的調查範圍
-    if (openTo && openTo.slice(0, 7) > month) return d <= openTo;
+    // 跨月尾巴（下個月前 7 天內，如 12 月排到 1/3）算這個月；兩個完整月份分開選，避免資料歸錯月
+    if (openTo && openTo.slice(0, 7) === addMonths(month, 1) && +openTo.slice(8, 10) <= 7) return d <= openTo;
     return d.startsWith(month);
   }
 

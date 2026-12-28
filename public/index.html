@@ -631,6 +631,10 @@ var HOLIDAYS={
 '2028-01-01':'元旦'
 };
 function holidayOf(ds){return HOLIDAYS[ds]||'';}
+/* 兩個完整月份分開選；只有跨月尾巴（下個月前 7 天內）才用延伸區間，避免資料歸錯月、人數算不到 */
+function addMonthStr(m,k){var p=m.split('-'),y=+p[0],mm=+p[1]+k;while(mm<1){mm+=12;y--;}while(mm>12){mm-=12;y++;}return y+'-'+String(mm).padStart(2,'0');}
+function tailDays(){if(!OPENTO)return 0;var nm=addMonthStr(month,1);if(OPENTO.slice(0,7)!==nm)return OPENTO.slice(0,7)>nm?99:0;return +OPENTO.slice(8,10);}
+function hasNextMonth(){return OPENTO&&OPENTO.slice(0,7)>month&&tailDays()>7;}
 
 function deriveGroups(){
   var out={'銷售':[],'外送':[],'後場':[],'管理':[]};
@@ -693,7 +697,7 @@ function calcMaxGap(){
   var mFirst=month+'-01',mLast=month+'-'+String(lastDayOf(month)).padStart(2,'0');
   var pStart=mFirst,pEnd=mLast;
   if(OPENFROM&&OPENFROM>mFirst&&OPENFROM<=mLast)pStart=OPENFROM;
-  if(OPENTO&&OPENTO>=mFirst)pEnd=OPENTO;
+  if(OPENTO&&OPENTO>=mFirst&&tailDays()<=7)pEnd=OPENTO;
   if(pEnd<pStart){pStart=mFirst;pEnd=mLast;}
   var ds=[...mine].filter(function(d){return d>=pStart&&d<=pEnd;}).sort();
   if(!ds.length)return 0;
@@ -1124,7 +1128,7 @@ function renderCal(){
 
   if(OPENTO){
     var lastDs=month+'-'+String(dim).padStart(2,'0');
-    if(OPENTO>lastDs){
+    if(OPENTO>lastDs&&tailDays()<=7){
       h+='<div class="month-divider">'+parseInt(OPENTO.slice(5,7),10)+' 月延伸區間</div>';
       var dt=new Date(y,m-1,dim+1),n=0;
       var extFirst=dt.getDay();
@@ -1150,6 +1154,11 @@ function renderCal(){
     h+='<div class="hol-strip"><b>本月節日</b>　'+monthHols.map(function(ds){return fmtShort(ds)+' '+HOLIDAYS[ds];}).join('・')+'</div>';
   }
 
+  if(hasNextMonth()){
+    var nm2=addMonthStr(month,1);
+    h+='<button class="btn-ghost" id="go-next-month" style="margin-top:14px">繼續填 '+parseInt(nm2.slice(5,7),10)+' 月 →</button>'
+      +'<div class="wish-note">一月、二月分開填，送出後按這顆接著填下個月。</div>';
+  }
   if(gap>7){
     h+='<div class="inline-alert warn show">提醒：目前排法最長連續 '+gap+' 天未休，建議每 7 天至少安排 1 天休假。</div>';
   }
@@ -1157,6 +1166,8 @@ function renderCal(){
 
   v.innerHTML=h;
 
+  var gnm=document.getElementById('go-next-month');
+  if(gnm)gnm.onclick=function(){shiftMonth(1);};
   document.getElementById('switchuser').onclick=function(){
     if(isDirty()){showToast('尚有未儲存的變更，請先「儲存變更」或按「還原」','err');return;}
     me=null;done=false;render();
@@ -1208,9 +1219,12 @@ function renderDone(v){
     h+='<span class="picked-empty">本月目前未安排休假</span>';
   }
   h+='</div>'
+    +(hasNextMonth()?'<button class="btn-primary" id="done-next-month" style="margin-top:14px">繼續填 '+parseInt(addMonthStr(month,1).slice(5,7),10)+' 月 →</button>':'')
     +(arr.length?'<button class="btn-ghost" id="copy-mine" style="margin-top:8px">複製我的休假日期</button>':'')
     +'</div></section>';
   v.innerHTML=h;
+  var dnm=document.getElementById('done-next-month');
+  if(dnm)dnm.onclick=function(){done=false;shiftMonth(1);};
   var cp=document.getElementById('copy-mine');
   if(cp)cp.onclick=function(){
     var txt=me+' '+ml()+' 休假（共 '+arr.length+' 天）：'+arr.map(function(ds){

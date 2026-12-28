@@ -33,7 +33,8 @@ export async function onRequestPost({ request, env }) {
 
   const openFrom = cfg.openFrom || '', openTo = cfg.openTo || '';
   const inMonth = date.startsWith(month);
-  const tail = openTo && openTo.slice(0, 7) > month && date > month + '-31' && date <= openTo;
+  const nextM = (() => { const p = month.split('-').map(Number); let y = p[0], m = p[1] + 1; if (m > 12) { m = 1; y++; } return y + '-' + String(m).padStart(2, '0'); })();
+  const tail = openTo && openTo.slice(0, 7) === nextM && +openTo.slice(8, 10) <= 7 && date > month + '-31' && date <= openTo;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(inMonth || tail)) {
     return Response.json({ error: 'bad date' }, { status: 400 });
   }
