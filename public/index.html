@@ -513,6 +513,54 @@ body.no-bar .container{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
 }
+
+/* 去框版（2026-12-28）：分區靠留白與色塊，不靠框線；內容直接貼滿寬度 */
+body{background:#fff}
+.topbar{border-bottom:none;background:rgba(255,255,255,.92)}
+.topbar-inner{max-width:640px;padding:12px 16px 4px}
+.mascot{border:none}
+.admin-link{border:none;background:#F1F5F9}
+.admin-link:hover{border:none;background:#E8EEF4}
+.container{max-width:640px;padding:4px 16px calc(136px + env(safe-area-inset-bottom))}
+.month-bar{background:transparent;border:none;border-radius:0;box-shadow:none;padding:6px 0 2px;margin-bottom:4px}
+.month-label{font-size:22px}
+.card{background:transparent;border:none;border-radius:0;box-shadow:none;padding:8px 0;margin-bottom:0}
+.notice-card{border:none;border-left:none;border-radius:14px;box-shadow:none}
+.rule-item{border:none!important;background:rgba(255,255,255,.65)}
+.user-strip{border-bottom:none;padding-bottom:6px;margin-bottom:8px}
+.seg-wrap{border:none;background:#F1F5F9}
+.picked-strip{background:transparent;border:none;border-radius:0;padding:2px 0 10px;margin-bottom:2px}
+.picked-chip{border:none}
+.staff-btn{border:none;background:#F8FAFC;box-shadow:none}
+.staff-btn:hover{border:none;background:#ECFDF5;box-shadow:none}
+.staff-btn.has-days{border:none;background:#ECFDF5}
+.btn-ghost,.btn-sm{border:none;background:#F1F5F9}
+.btn-ghost:hover,.btn-sm:hover{background:#E8EEF4}
+.cal{gap:5px}
+.day{border:none;background:#F8FAFC;border-radius:12px;min-height:64px;padding:7px 2px 6px}
+.day:hover:not(.blank):not(.closed){border:none;background:#EEF2F7}
+.day.lc{background:var(--amber-soft)}
+.day.full{background:var(--danger-soft)}
+.day.hol{background:#FFF5F5}
+.day.me{background:var(--primary);box-shadow:none}
+.day.me:hover:not(.blank):not(.closed){background:var(--primary)}
+.day.closed{background:transparent}
+.day.blank{background:transparent}
+.cal.inspect-mode .day:not(.blank):not(.closed):hover{border:none;box-shadow:none;background:#EEF2F7}
+.legend{border-top:none;padding-top:6px}
+.leg-dot{border:none}
+.month-divider{border-top:none}
+.sticky-bar{border-top:none;box-shadow:0 -6px 24px rgba(15,23,42,.06)}
+.sheet-pill{border:none}
+.sheet-pill.exempt{border:none}
+.wish-btn{border:none;background:#F1F5F9}
+.inline-alert.err,.inline-alert.warn{border:none}
+@media (max-width:480px){
+  .container{padding-left:12px;padding-right:12px}
+  .topbar-inner{padding-left:12px;padding-right:12px}
+  .day{min-height:62px;border-radius:11px}
+  .cal{gap:4px}
+}
 </style>
 </head>
 <body>
