@@ -586,6 +586,17 @@ body{background:#fff}
 .board-chip{padding:9px 14px;border-radius:10px;border:none;background:#F0F4F2;color:#3D4A44;font-size:14px;font-weight:700;cursor:pointer;min-height:44px}
 .board-chip.on{background:var(--green);color:#fff}
 .board-text{width:100%;margin-top:10px;padding:12px;border:1.5px solid #D8E2DC;border-radius:10px;font-size:15px;background:#fff;color:var(--ink);box-sizing:border-box}
+
+/* 排假時段閘門 */
+.gate-banner{background:#FFF7E8;color:#8A5A00;border-radius:12px;padding:13px 15px;font-size:15px;line-height:1.6;margin-bottom:14px}
+.gate-banner b{font-size:16px}
+.gate-bg{position:fixed;inset:0;background:rgba(20,30,25,.45);z-index:60;display:none;align-items:center;justify-content:center;padding:20px}
+.gate-bg.open{display:flex}
+.gate-box{background:#fff;border-radius:18px;padding:26px 22px;max-width:360px;width:100%;text-align:center}
+.gate-title{font-size:22px;font-weight:800;color:var(--ink)}
+.gate-time{font-size:30px;font-weight:800;color:var(--green-dark);margin:12px 0 4px}
+.gate-sub{font-size:14px;color:var(--ink-muted);line-height:1.65}
+.gate-box .btn-primary{margin-top:18px}
 </style>
 </head>
 <body>
@@ -627,6 +638,12 @@ body{background:#fff}
   <button class="btn-ghost" id="namespop-close">關閉</button>
 </div>
 
+<div class="gate-bg" id="gate-bg"><div class="gate-box" role="dialog" aria-modal="true">
+  <div class="gate-title" id="gate-title"></div>
+  <div class="gate-time" id="gate-time"></div>
+  <div class="gate-sub" id="gate-sub"></div>
+  <button class="btn-primary" id="gate-ok">知道了，先看看</button>
+</div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -641,7 +658,31 @@ var DEFAULT_GROUPS={
 var GROUP_ORDER=['銷售','外送','後場','管理'];
 var GROUPS=null;
 var WEEKLY=2;
-var OPENFROM='',OPENTO='';
+var OPENFROM='',OPENTO='',FILLFROM='',FILLTO='',serverOffset=0,gateShown=false;
+function nowTWStr(){return new Date(Date.now()+serverOffset+8*3600*1000).toISOString().slice(0,16);}
+function gateState(){var n=nowTWStr();if(FILLFROM&&n<FILLFROM)return 'not_open';if(FILLTO&&n>FILLTO)return 'fill_closed';return 'open';}
+function fmtDT(s){if(!s)return '';var p=s.split('T');return parseInt(p[0].slice(5,7),10)+'/'+parseInt(p[0].slice(8,10),10)+' '+p[1];}
+function gateMsg(){
+  var g=gateState();
+  if(g==='not_open')return '排假還沒開始，'+fmtDT(FILLFROM)+' 才能開始排'+(FILLTO?'，'+fmtDT(FILLTO)+' 結束':'')+'。現在可以先翻看。';
+  if(g==='fill_closed')return '排假已結束（'+fmtDT(FILLTO)+' 截止），現在只能翻看，不能再改。';
+  return '';
+}
+function gateBannerHtml(){var m=gateMsg();return m?'<div class="gate-banner"><b>'+(gateState()==='not_open'?'排假尚未開始':'排假已結束')+'</b><br>'+m+'</div>':'';}
+function maybeShowGate(){
+  if(gateShown||gateState()==='open')return;
+  gateShown=true;
+  var g=gateState();
+  document.getElementById('gate-title').textContent=g==='not_open'?'排假還沒開始':'排假已結束';
+  document.getElementById('gate-time').textContent=g==='not_open'?fmtDT(FILLFROM)+' 開始':fmtDT(FILLTO)+' 已截止';
+  document.getElementById('gate-sub').textContent=gateMsg();
+  document.getElementById('gate-bg').classList.add('open');
+  // 到開始時間自動開放，不用重整
+  if(g==='not_open'){
+    var ms=Date.parse(FILLFROM+':00+08:00')-(Date.now()+serverOffset);
+    if(ms>0&&ms<24*3600*1000)setTimeout(function(){gateShown=false;document.getElementById('gate-bg').classList.remove('open');lastStatsKey='';render();fetchStats();showToast('排假開始了，可以選日期了','ok');},ms+500);
+  }
+}
 var WD=['日','一','二','三','四','五','六'];
 /* 2027 國定假日（不標補假），依行政院人事行政總處 116 年辦公日曆表；每年更新這張表即可 */
 var HOLIDAYS={
@@ -784,6 +825,9 @@ async function fetchConfig(){
     if(c.weeklyCap)WEEKLY=c.weeklyCap;
     if(c.openFrom!==undefined)OPENFROM=c.openFrom||'';
     if(c.openTo!==undefined)OPENTO=c.openTo||'';
+    if(c.fillFrom!==undefined)FILLFROM=c.fillFrom||'';
+    if(c.fillTo!==undefined)FILLTO=c.fillTo||'';
+    if(c.serverNow)serverOffset=Date.parse(c.serverNow+':00+08:00')-Date.now();
   }catch(e){}
 }
 var boardPosts=[],boardLoaded=false,boardFormOpen=false,boardDraft={from:'',to:'',reason:'',tag:''};
@@ -884,7 +928,7 @@ async function fetchStats(){
   await fetchConfig();
   pollCount++;
   if(pollCount%6===0&&!boardFormOpen&&document.getElementById('board-list'))fetchBoard();
-  var key=month+'|'+JSON.stringify(stats)+'|'+OPENFROM+'|'+OPENTO+'|'+WEEKLY+'|'+EXEMPT.join(',')+'|'+(me||'')+'|'+done;
+  var key=month+'|'+JSON.stringify(stats)+'|'+OPENFROM+'|'+OPENTO+'|'+WEEKLY+'|'+EXEMPT.join(',')+'|'+(me||'')+'|'+done+'|'+gateState();
   if(key===lastStatsKey)return;
   lastStatsKey=key;
   if(!me)renderNames(document.getElementById('view'));
@@ -946,11 +990,12 @@ function updateStickyBar(){
   var ruleMeta=unlimited
     ?(myGrp+'獨立排假 · 無上限限制 · '+rangeTxt)
     :('銷售每日上限 '+stats.maxLeave+' 人 · 每週 '+WEEKLY+' 天 · '+rangeTxt);
-  var btnLabel=dirty?('儲存變更（已選 '+mine.size+' 天）'):('確定送出（已選 '+mine.size+' 天）');
+  var gate=gateState();
+  var btnLabel=gate==='not_open'?('尚未開始 · '+fmtDT(FILLFROM)+' 開放'):gate==='fill_closed'?'排假已結束':dirty?('儲存變更（已選 '+mine.size+' 天）'):('確定送出（已選 '+mine.size+' 天）');
   bar.innerHTML='<div class="sticky-inner">'
     +'<div class="bar-row">'
     +(dirty?'<button class="btn-ghost" id="btn-revert" style="width:auto;white-space:nowrap;padding:12px 14px">還原</button>':'')
-    +'<button class="btn-primary" id="go">'+btnLabel+'</button>'
+    +'<button class="btn-primary" id="go"'+(gate!=='open'?' disabled style="opacity:.55"':'')+'>'+btnLabel+'</button>'
     +'</div>'
     +'<div class="bar-meta">'+ruleMeta+'</div>'
     +'</div>';
@@ -994,6 +1039,7 @@ function renderNames(v){
       +'<span class="resume-go">直接排假 →</span>'
       +'</button>';
   }
+  h+=gateBannerHtml();
   h+='<section class="notice-card">'
     +'<div class="notice-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>本月排假說明</span></div>'
     +'<div class="rules-grid">'
@@ -1199,7 +1245,7 @@ function renderCal(){
   var sortedMine=[...mine].sort();
   var gap=calcMaxGap();
 
-  var h='<section class="card">'
+  var h=gateBannerHtml()+'<section class="card">'
     +'<div class="user-strip">'
     +'<div class="user-who">'
     +'<div class="user-badge">'+esc(me.slice(-1))+'</div>'
@@ -1309,6 +1355,7 @@ function renderCal(){
 
   v.querySelectorAll('.picked-chip[data-rm]').forEach(function(chip){
     chip.onclick=function(){
+      if(gateState()!=='open'){showToast(gateMsg(),'err');return;}
       mine.delete(chip.getAttribute('data-rm'));
       renderCal();
       updateStickyBar();
@@ -1320,6 +1367,7 @@ function renderCal(){
       var ds=el.getAttribute('data-ds');
       if(el.classList.contains('closed'))return;
       if(inspectMode||el.classList.contains('full')){showNames(ds);return;}
+      if(gateState()!=='open'){showToast(gateMsg(),'err');return;}
       if(mine.has(ds)){
         mine.delete(ds);
       }else{
@@ -1415,6 +1463,7 @@ async function submit(){
         updateStickyBar();
         return;
       }
+      if(code==='not_open'||code==='fill_closed'){showToast(gateMsg()||'現在不是排假時間','err');updateStickyBar();return;}
       clearPinLocal(me);
       if(code==='pin_required'){renderPin(me,false,'請先設定 4 位數密碼');return;}
       renderPin(me,true,'密碼不正確或已失效，請重新輸入');
@@ -1431,8 +1480,10 @@ function stopPoll(){if(poll){clearInterval(poll);poll=null;}}
 async function boot(){
   document.getElementById('namespop-close').onclick=hideNames;
   document.getElementById('namespop-bg').onclick=hideNames;
+  document.getElementById('gate-ok').onclick=function(){document.getElementById('gate-bg').classList.remove('open');};
   await fetchConfig();
   render();
+  maybeShowGate();
   fetchStats();
 }
 boot();

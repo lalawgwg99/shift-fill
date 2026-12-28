@@ -1,4 +1,4 @@
-import { ensureSchema, getConfig, isUnlimited } from './config.js';
+import { ensureSchema, getConfig, isUnlimited, fillWindowState } from './config.js';
 import { checkPin } from './pin.js';
 import { readCaps } from './caps.js';
 
@@ -33,6 +33,8 @@ export async function onRequestPost({ request, env }) {
   // 個人 4 位數密碼驗證
   const chk = await checkPin(env, name, body.pin);
   if (chk !== 'ok') return Response.json({ error: chk }, { status: 403 });
+  const win = fillWindowState(cfg);
+  if (win !== 'open') return Response.json({ error: win, fillFrom: cfg.fillFrom, fillTo: cfg.fillTo }, { status: 403 });
   const cap = cfg.maxLeave;
   const caps = await readCaps(env, month);
   const capFor = d => (caps[d] != null ? caps[d] : cap); // 單日自訂上限優先，否則用預設

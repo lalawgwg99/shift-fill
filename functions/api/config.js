@@ -121,6 +121,8 @@ export async function getConfig(env) {
     weeklyCap: parseCap(env.WEEKLY_CAP, 2, 1, 7),
     openFrom: '',
     openTo: '',
+    fillFrom: '',
+    fillTo: '',
     staff: [...DEFAULT_STAFF],
     exempt: [...DEFAULT_EXEMPT],
     groups: null
@@ -133,6 +135,8 @@ export async function getConfig(env) {
       else if (r.key === 'weeklyCap') cfg.weeklyCap = parseCap(r.value, cfg.weeklyCap, 1, 7);
       else if (r.key === 'openFrom') cfg.openFrom = String(r.value || '');
       else if (r.key === 'openTo') cfg.openTo = String(r.value || '');
+      else if (r.key === 'fillFrom') cfg.fillFrom = String(r.value || '');
+      else if (r.key === 'fillTo') cfg.fillTo = String(r.value || '');
       else if (r.key === 'staff') { const a = parseStoredNameList(r.value); if (a.length) cfg.staff = a; }
       else if (r.key === 'exempt') cfg.exempt = parseStoredNameList(r.value).filter(n => cfg.staff.includes(n));
       else if (r.key === 'groups') { try { storedGroups = JSON.parse(r.value); } catch {} }
@@ -172,8 +176,19 @@ async function setConfigValue(env, key, value) {
   ).bind(key, value).run();
 }
 
+export function nowTW() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 16);
+}
+// 排假填寫時段：fillFrom/fillTo 為台灣時間 YYYY-MM-DDTHH:mm，空白=不限制
+export function fillWindowState(cfg) {
+  const now = nowTW();
+  if (cfg.fillFrom && now < cfg.fillFrom) return 'not_open';
+  if (cfg.fillTo && now > cfg.fillTo) return 'fill_closed';
+  return 'open';
+}
+
 function publicConfig(cfg, hasAdminToken) {
-  return { maxLeave: cfg.maxLeave, weeklyCap: cfg.weeklyCap, openFrom: cfg.openFrom, openTo: cfg.openTo, staff: cfg.staff, exempt: cfg.exempt, groups: cfg.groups, hasAdminToken };
+  return { maxLeave: cfg.maxLeave, weeklyCap: cfg.weeklyCap, openFrom: cfg.openFrom, openTo: cfg.openTo, fillFrom: cfg.fillFrom, fillTo: cfg.fillTo, serverNow: nowTW(), staff: cfg.staff, exempt: cfg.exempt, groups: cfg.groups, hasAdminToken };
 }
 
 // GET /api/config -> { maxLeave, weeklyCap, staff, exempt, hasAdminToken }
@@ -230,6 +245,21 @@ export async function onRequestPost({ request, env }) {
     const f = body.openFrom !== undefined ? String(body.openFrom || '').trim() : curCfg.openFrom;
     if (v && f && v < f) return Response.json({ error: 'bad range' }, { status: 400 });
     await setConfigValue(env, 'openTo', v);
+  }
+  const DT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+  if (body.fillFrom !== undefined) {
+    const v = String(body.fillFrom || '').trim();
+    if (v && !DT_RE.test(v)) return Response.json({ error: 'bad fillFrom' }, { status: 400 });
+    const t = body.fillTo !== undefined ? String(body.fillTo || '').trim() : curCfg.fillTo;
+    if (v && t && t < v) return Response.json({ error: 'bad fill range' }, { status: 400 });
+    await setConfigValue(env, 'fillFrom', v);
+  }
+  if (body.fillTo !== undefined) {
+    const v = String(body.fillTo || '').trim();
+    if (v && !DT_RE.test(v)) return Response.json({ error: 'bad fillTo' }, { status: 400 });
+    const f = body.fillFrom !== undefined ? String(body.fillFrom || '').trim() : curCfg.fillFrom;
+    if (v && f && v < f) return Response.json({ error: 'bad fill range' }, { status: 400 });
+    await setConfigValue(env, 'fillTo', v);
   }
   let staff = null;
   if (body.groups !== undefined && body.groups && typeof body.groups === 'object' && !Array.isArray(body.groups)) {

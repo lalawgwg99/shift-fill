@@ -1,7 +1,7 @@
 // 滿日想排：已滿的日期，銷售人員可「記給主管看」（每人每月限 2 天、不保證、不自動遞補、不公開名單）。
 // POST /api/wish { name, month, date, pin, on }        -> 同事切換自己的想排（需個人 PIN）
 // POST /api/wish { action:'list', token, month }       -> 主管後台看全月想排名單（需管理密碼）
-import { ensureSchema, getConfig, isUnlimited, verifyAdmin } from './config.js';
+import { ensureSchema, getConfig, isUnlimited, verifyAdmin, fillWindowState } from './config.js';
 import { checkPin } from './pin.js';
 import { readCaps } from './caps.js';
 
@@ -30,6 +30,8 @@ export async function onRequestPost({ request, env }) {
   if (isUnlimited(cfg, name)) return Response.json({ error: 'unlimited' }, { status: 400 });
   const chk = await checkPin(env, name, body.pin);
   if (chk !== 'ok') return Response.json({ error: chk }, { status: 403 });
+  const win = fillWindowState(cfg);
+  if (win !== 'open') return Response.json({ error: win, fillFrom: cfg.fillFrom, fillTo: cfg.fillTo }, { status: 403 });
 
   const openFrom = cfg.openFrom || '', openTo = cfg.openTo || '';
   const inMonth = date.startsWith(month);

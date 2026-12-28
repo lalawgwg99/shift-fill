@@ -278,7 +278,7 @@ button,input,textarea,select{font-family:inherit;color:inherit}
 .field:last-child{margin-bottom:0}
 .field label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:6px}
 .field label small{font-weight:400;color:var(--ink-muted)}
-input[type=number],input[type=password],input[type=text],input[type=date],input[type=month],textarea{
+input[type=number],input[type=password],input[type=text],input[type=date],input[type=month],input[type=datetime-local],textarea{
   width:100%;border:1.5px solid var(--border-strong);border-radius:10px;
   padding:10px 12px;font-size:15px;background:var(--surface);
   transition:border-color .16s var(--ease),box-shadow .16s var(--ease);
@@ -1075,6 +1075,10 @@ function renderRulesTab(box){
     +'<div class="date-row"><input type="date" id="f_openfrom" value="'+(cfg.openFrom||'')+'"/><button type="button" class="btn-secondary" id="clr-from">清除</button></div></div>'
     +'<div class="field"><label>開放選擇結束日 <small>（此日期後顯示「未開放」）</small></label>'
     +'<div class="date-row"><input type="date" id="f_opento" value="'+(cfg.openTo||'')+'"/><button type="button" class="btn-secondary" id="clr-to">清除</button></div></div>'
+    +'<div class="field"><label>排假開始時間 <small>（到這時間才能點選排假，之前只能翻看）</small></label>'
+    +'<div class="date-row"><input type="datetime-local" id="f_fillfrom" value="'+(cfg.fillFrom||'')+'"/><button type="button" class="btn-secondary" id="clr-fillfrom">清除</button></div></div>'
+    +'<div class="field"><label>排假結束時間 <small>（過了就不能再排，只能翻看）</small></label>'
+    +'<div class="date-row"><input type="datetime-local" id="f_fillto" value="'+(cfg.fillTo||'')+'"/><button type="button" class="btn-secondary" id="clr-fillto">清除</button></div></div>'
     +'</section>'
 
     +'<section class="card">'
@@ -1100,6 +1104,8 @@ function renderRulesTab(box){
   });
   document.getElementById('clr-from').onclick=function(){document.getElementById('f_openfrom').value='';};
   document.getElementById('clr-to').onclick=function(){document.getElementById('f_opento').value='';};
+  document.getElementById('clr-fillfrom').onclick=function(){document.getElementById('f_fillfrom').value='';};
+  document.getElementById('clr-fillto').onclick=function(){document.getElementById('f_fillto').value='';};
 
   var parseLines=function(id){return document.getElementById(id).value.split('\n').map(function(s){return s.trim();}).filter(Boolean);};
 
@@ -1116,16 +1122,19 @@ function renderRulesTab(box){
     var totalStaff=groups['銷售'].length+groups['外送'].length+groups['後場'].length+groups['管理'].length;
     var openfrom=document.getElementById('f_openfrom').value;
     var opento=document.getElementById('f_opento').value;
+    var fillfrom=document.getElementById('f_fillfrom').value;
+    var fillto=document.getElementById('f_fillto').value;
 
     if(!(cap>=1&&cap<=20)){m.textContent='每日人數上限請填 1 至 20';m.classList.add('show');return;}
     if(!(weekly>=1&&weekly<=7)){m.textContent='每週天數上限請填 1 至 7';m.classList.add('show');return;}
     if(openfrom&&opento&&opento<openfrom){m.textContent='結束日不能早於起始日';m.classList.add('show');return;}
+    if(fillfrom&&fillto&&fillto<fillfrom){m.textContent='排假結束時間不能早於開始時間';m.classList.add('show');return;}
     if(!totalStaff){m.textContent='至少需要填入一位員工';m.classList.add('show');return;}
 
     var btn=document.getElementById('save-rules');btn.disabled=true;btn.textContent='儲存中…';
     var r=await api('/api/config',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token:token,maxLeave:cap,weeklyCap:weekly,openFrom:openfrom,openTo:opento,groups:groups})
+      body:JSON.stringify({token:token,maxLeave:cap,weeklyCap:weekly,openFrom:openfrom,openTo:opento,fillFrom:fillfrom,fillTo:fillto,groups:groups})
     });
     btn.disabled=false;btn.textContent='儲存規則與分組名單';
     if(r.status===403){token='';setSavedToken('');renderLock(document.getElementById('view'),'密碼已失效，請重新登入');return;}
